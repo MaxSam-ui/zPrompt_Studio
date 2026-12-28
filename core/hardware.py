@@ -95,22 +95,65 @@ def aggiorna_e_campiona_stato_immediato():
     return _stato_risorse_cached
 
 
-def libera_modelli_comfyui(forzato=False):
+def _memoria_comfyui():
+    """(memoria riservata, memoria in uso, VRAM libera, lavori in coda) oppure None se ComfyUI non risponde."""
+    try:
+        stats = requests.get(config.COMFYUI_URL + "/system_stats", timeout=2).json()
+        coda = requests.get(config.COMFYUI_URL + "/prompt", timeout=2).json()["exec_info"]["queue_remaining"]
+        gpu = stats["devices"][0]
+        riservata = gpu["torch_vram_total"]
+        return riservata, riservata - gpu["torch_vram_free"], gpu["vram_free"], coda
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def _attendi_memoria_comfyui(attesa_max=20.0):
+    """
+    /free di ComfyUI registra solo la richiesta: lo scaricamento avviene dopo.
+    Termina quando ComfyUI non ha lavori in coda e la sua memoria smette di cambiare.
+    """
+    fine = time.monotonic() + attesa_max
+    riferimento, stabile_da = None, None
+    while time.monotonic() < fine:
+        lettura = _memoria_comfyui()
+        ora = time.monotonic()
+        if lettura is None or lettura[3]:
+            riferimento = None
+        elif riferimento is None or any(abs(a - b) > 256 * 1024 ** 2 for a, b in zip(lettura[:3], riferimento[:3])):
+            riferimento, stabile_da = lettura, ora
+        # Con ancora molta memoria riservata lo scaricamento potrebbe non essere iniziato: attende di piu'.
+        elif ora - stabile_da >= (1.0 if lettura[0] <= 1024 ** 3 else 4.0):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def libera_modelli_comfyui(forzato=False, attendi=False):
     if config.KEEP_MODELS_WARM and not forzato:
         log.registra("[VRAM] Coexistence active: keeping ComfyUI models in memory.")
         return "✅ ComfyUI warm"
 
     try:
         resp = requests.post(config.COMFYUI_URL + "/free", json={"unload_models": True, "free_memory": True}, timeout=5)
-        if resp.status_code == 200:
-            log.registra("ComfyUI: Models successfully unloaded from VRAM.")
-            return "✅ ComfyUI cleared"
-        else:
+        if resp.status_code != 200:
             log.registra(f"ComfyUI /free responded with status {resp.status_code}", "WARNING")
             return f"⚠️ /free response {resp.status_code}"
+        if not attendi:
+            log.registra("ComfyUI: Model unload requested.")
+            return "✅ ComfyUI cleared"
+        inizio = time.monotonic()
+        if _attendi_memoria_comfyui():
+            log.registra(f"ComfyUI: Models unloaded from VRAM ({time.monotonic() - inizio:.1f}s).")
+            return "✅ ComfyUI cleared"
+        log.registra("ComfyUI did not confirm that its memory was released in time.", "WARNING")
+        return "⚠️ ComfyUI memory not released"
+    except requests.ConnectionError:
+        # ComfyUI spento: nessun modello da scaricare.
+        log.registra("ComfyUI is offline: no models to unload.")
+        return "✅ ComfyUI offline"
     except Exception as e:
         log.registra(f"Unable to contact ComfyUI /free: {e}", "WARNING")
-        return "⚠️ ComfyUI offline"
+        return "⚠️ ComfyUI not responding"
 
 
 def libera_modelli_vlm():
@@ -141,21 +184,24 @@ def prepara_vram(servizio_richiesto):
         
     log.registra(f"[VRAM] Service switch detected: from {_ultimo_servizio_usato} to {servizio_richiesto}. Optimizing VRAM...")
     
+    esiti = []
     if servizio_richiesto == "VLM":
-        if _ultimo_servizio_usato in ["COMFY_IMG", "COMFY_VID"]:
-            libera_modelli_comfyui()
-            
-    elif servizio_richiesto == "COMFY_IMG":
-        libera_modelli_vlm()
-        if _ultimo_servizio_usato == "COMFY_VID":
-            libera_modelli_comfyui()
-            
-    elif servizio_richiesto == "COMFY_VID":
-        libera_modelli_vlm()
-        if _ultimo_servizio_usato == "COMFY_IMG":
-            libera_modelli_comfyui()
-            
-    _ultimo_servizio_usato = servizio_richiesto
+        # Anche dopo un riavvio di Studio: ComfyUI puo' essere rimasto aperto con modelli caricati.
+        esiti.append(libera_modelli_comfyui(attendi=True))
+    else:
+        altro_comfy = "COMFY_VID" if servizio_richiesto == "COMFY_IMG" else "COMFY_IMG"
+        esiti.append(libera_modelli_vlm())
+        if _ultimo_servizio_usato == altro_comfy:
+            esiti.append(libera_modelli_comfyui())
+
+    if all(esito.startswith("✅") for esito in esiti):
+        _ultimo_servizio_usato = servizio_richiesto
+    else:
+        # Il passaggio non e' completo: la prossima richiesta riprova a liberare la memoria.
+        _ultimo_servizio_usato = None
+        log.registra(
+            f"[VRAM] Memory for {servizio_richiesto} not fully released ({' | '.join(esiti)}). "
+            "Continuing: loading may be slower or fail. It will be retried on the next request.", "WARNING")
 
 
 def libera_risorse_sistema():
