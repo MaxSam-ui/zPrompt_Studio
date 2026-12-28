@@ -29,5 +29,5 @@ workflows/custom/
 # Private runtime configuration and sessions
 data/
 
-# Automated tests stay on the development PC
+# Automated tests are not part of the app
 /tests/
