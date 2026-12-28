@@ -32,6 +32,7 @@ Empty task templates fail explicitly. Empty overrides are supported only for `Sc
 |---|---|
 | [Default_Director_Style.txt](Default_Director_Style.txt) | — |
 | [Edit_Prompt.txt](Edit_Prompt.txt) | — |
+| [Edit_Prompt_Ideogram.txt](Edit_Prompt_Ideogram.txt) | — |
 | [Extract_Catalog.txt](Extract_Catalog.txt) | — |
 | [Frame_Analysis.txt](Frame_Analysis.txt) | — |
 | [Image_Refine_System.txt](Image_Refine_System.txt) | — |
