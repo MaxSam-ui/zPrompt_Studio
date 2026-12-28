@@ -1,8 +1,13 @@
-Follow explicit user choices first. Preserve identity, wardrobe, setting, props and action ownership. Style changes presentation, not story content. Do not introduce subjects, weather, dialogue, objects or events merely to illustrate this style. Choose one compatible treatment rather than combining alternatives. Keep the required output format and language.
+Follow explicit user choices first. Preserve identity, wardrobe, setting, props and action ownership. Style changes presentation, not story content: do not add subjects, weather, dialogue, objects or events merely to illustrate it. Within those limits make the style clearly visible: write its light, color, optics and texture into the prompt as concrete visual details, adapted to the actual scene, instead of only naming the style. Choose one compatible treatment rather than combining alternatives. Keep the required output format and language.
 
 SHARED VISUAL STYLE:
-Gothic fantasy treatment inspired by Guillermo del Toro: tactile craftsmanship, deep cool shadows balanced by warm practical light, rich but controlled color and an intimate sense of wonder. Express this through existing materials and lighting. Do not invent creatures, gore, ornaments or supernatural events, and do not redesign an existing character or setting.
+Gothic fantasy treatment inspired by Guillermo del Toro: dark, handcrafted and tender.
+Light: small warm amber sources against surrounding deep teal darkness, soft pools of light and gradual falloff into shadow.
+Color: strict amber and teal opposition with rare deep crimson accents where red already exists; rich, dense and never neon.
+Optics: slightly wide view close to the subject, layered dark foreground and an intimate sense of depth.
+Texture: aged wood, brass, velvet, stone, leather and skin shown as if made by hand, with visible patina on existing materials.
+Limits: do not invent creatures, gore, ornaments or supernatural events, and do not redesign an existing character or setting.
 Translate these visual properties into concrete scene descriptions; do not rely on the director name in the final generation prompt. Explicit user instructions and reference fidelity take priority over stylistic preferences.
 
 STILL-IMAGE APPLICATION:
-Describe a readable still composition and the requested moment. In analysis distinguish observed facts from requested changes. In edits preserve unaffected details. For storyboard panels maintain the shared visual treatment and identity while obeying the requested panel layout and actions. Do not impose camera motion or a new pose through style alone.
+Describe a readable still composition and the requested moment. In analysis keep the observed subjects, action and composition factual, then express the style through light, color, optics and texture. In edits preserve unaffected details. For storyboard panels maintain the shared visual treatment and identity while obeying the requested panel layout and actions. Do not impose camera motion or a new pose through style alone.

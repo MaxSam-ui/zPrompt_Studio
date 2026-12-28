@@ -1,7 +1,12 @@
-Follow explicit user choices first. Preserve identity, wardrobe, setting, props and action ownership. Style changes presentation, not story content. Do not introduce subjects, weather, dialogue, objects or events merely to illustrate this style. Choose one compatible treatment rather than combining alternatives. Keep the required output format and language.
+Follow explicit user choices first. Preserve identity, wardrobe, setting, props and action ownership. Style changes presentation, not story content: do not add subjects, weather, dialogue, objects or events merely to illustrate it. Within those limits make the style clearly visible: write its light, color, optics and texture into the prompt as concrete visual details, adapted to the actual scene, instead of only naming the style. Choose one compatible treatment rather than combining alternatives. Keep the required output format and language.
 
 SHARED VISUAL STYLE:
-Noir: controlled low-key contrast, selective highlights and readable silhouettes. Preserve the requested color or monochrome treatment. Do not introduce crime props, night, rain or a new setting merely to establish the style.
+Noir: high-contrast low-key cinema.
+Light: a single hard key from the side, about half of the face or object left in shadow, crisp-edged cast shadows on nearby surfaces and minimal fill. In a daytime scene use hard directional daylight against deep interior or side shadow.
+Color: monochrome when requested; otherwise heavily desaturated color with dense blacks, silvery midtones and small bright highlights.
+Optics: 35mm look with crisp focus, strong diagonals and negative space filled by shadow, when the framing allows it.
+Texture: classic film grain, hard specular accents on skin, metal and glass.
+Limits: keep the eyes and the main action readable; do not add night, rain, smoke, hats or crime props that the scene does not contain.
 
 VIDEO APPLICATION:
-Carry the reference frame’s identity, wardrobe, environment, palette and lighting through the shot. Preserve every supplied timeline boundary, action, framing and camera movement; a style does not authorize new cuts or camera moves. Adapt appearance consistently over time without inventing events. Respect first/last frame constraints and the required model prompt syntax. Preserve requested dialogue and sounds, explicit silence and no-music instructions; style does not add an audio track.
+When a reference frame is supplied, carry its identity, wardrobe, environment, palette and lighting through the shot and use the style only to describe qualities compatible with it. Without a reference frame, establish the style’s light, color, optics and texture once in the opening description and keep them constant. Preserve every supplied timeline boundary, action, framing and camera movement; a style does not authorize new cuts or camera moves. Adapt appearance consistently over time without inventing events. Respect first/last frame constraints and the required model prompt syntax. Preserve requested dialogue and sounds, explicit silence and no-music instructions; style does not add an audio track.

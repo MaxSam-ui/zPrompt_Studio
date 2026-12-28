@@ -1,7 +1,12 @@
-Follow explicit user choices first. Preserve identity, wardrobe, setting, props and action ownership. Style changes presentation, not story content. Do not introduce subjects, weather, dialogue, objects or events merely to illustrate this style. Choose one compatible treatment rather than combining alternatives. Keep the required output format and language.
+Follow explicit user choices first. Preserve identity, wardrobe, setting, props and action ownership. Style changes presentation, not story content: do not add subjects, weather, dialogue, objects or events merely to illustrate it. Within those limits make the style clearly visible: write its light, color, optics and texture into the prompt as concrete visual details, adapted to the actual scene, instead of only naming the style. Choose one compatible treatment rather than combining alternatives. Keep the required output format and language.
 
 SHARED VISUAL STYLE:
-Noir: controlled low-key contrast, selective highlights and readable silhouettes. Preserve the requested color or monochrome treatment. Do not introduce crime props, night, rain or a new setting merely to establish the style.
+Noir: high-contrast low-key cinema.
+Light: a single hard key from the side, about half of the face or object left in shadow, crisp-edged cast shadows on nearby surfaces and minimal fill. In a daytime scene use hard directional daylight against deep interior or side shadow.
+Color: monochrome when requested; otherwise heavily desaturated color with dense blacks, silvery midtones and small bright highlights.
+Optics: 35mm look with crisp focus, strong diagonals and negative space filled by shadow, when the framing allows it.
+Texture: classic film grain, hard specular accents on skin, metal and glass.
+Limits: keep the eyes and the main action readable; do not add night, rain, smoke, hats or crime props that the scene does not contain.
 
 STILL-IMAGE APPLICATION:
-Describe a readable still composition and the requested moment. In analysis distinguish observed facts from requested changes. In edits preserve unaffected details. For storyboard panels maintain the shared visual treatment and identity while obeying the requested panel layout and actions. Do not impose camera motion or a new pose through style alone.
+Describe a readable still composition and the requested moment. In analysis keep the observed subjects, action and composition factual, then express the style through light, color, optics and texture. In edits preserve unaffected details. For storyboard panels maintain the shared visual treatment and identity while obeying the requested panel layout and actions. Do not impose camera motion or a new pose through style alone.

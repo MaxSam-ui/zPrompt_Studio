@@ -1,6 +1,7 @@
 # events/rendering_logic.py
 
 import os
+import re
 import gradio as gr
 
 from core import sessione, log, lingua, config, workflow_registry
@@ -187,8 +188,10 @@ def avvia_affinamento_adattivo(prompt_corrente, istruzioni, modello, gen_mode, s
             yield row(result, changes, status)
             return
         if is_edit:
-            system = system_template("Edit_Prompt.txt") + "\n" + scene_contract()
             s_edit = sessione.carica_ultima_sessione()
+            is_ideogram_edit = s_edit.get("modello_immagine_attivo") == "Ideogram 4.6 Edit"
+            edit_template = system_template("Edit_Prompt_Ideogram.txt") if is_ideogram_edit else system_template("Edit_Prompt.txt")
+            system = edit_template + "\n" + scene_contract()
             edit_imgs = [p for p in (s_edit.get("edit_selected_images") or []) if p and os.path.isfile(p)][:3]
             num_edit_imgs = max(1, len(edit_imgs))
             slot_ctx = (
@@ -198,7 +201,13 @@ def avvia_affinamento_adattivo(prompt_corrente, istruzioni, modello, gen_mode, s
                 if num_edit_imgs == 2 else
                 "SELECTED IMAGES: 3 (<Picture 1> is the base image to edit; <Picture 2> is the second reference image; <Picture 3> is the third reference image)."
             )
-            user = f"{slot_ctx}\n\nEXISTING EDIT REQUEST:\n{original}\n\nLATEST USER CHANGES:\n{changes}"
+            if is_ideogram_edit:
+                from generators.workflow import formatta_prompt_ideogram_edit
+                slot_ctx = re.sub(r"<Picture (\d)>", r"image \1", slot_ctx)
+                original_edit, changes_edit = formatta_prompt_ideogram_edit(original), formatta_prompt_ideogram_edit(changes)
+            else:
+                original_edit, changes_edit = original, changes
+            user = f"{slot_ctx}\n\nEXISTING EDIT REQUEST:\n{original_edit}\n\nLATEST USER CHANGES:\n{changes_edit}"
             stream = local_vlm.genera_prompt_immagine(None, system, user, modello)
         else:
             system = system_template("Image_Refine_System.txt") + "\n" + scene_contract()
@@ -224,8 +233,11 @@ def avvia_affinamento_adattivo(prompt_corrente, istruzioni, modello, gen_mode, s
             return
         final_res = result.strip()
         if is_edit:
-            from generators.workflow import normalizza_riferimenti_minimax_edit
-            final_res = normalizza_riferimenti_minimax_edit(final_res, num_images=num_edit_imgs)
+            if is_ideogram_edit:
+                final_res = formatta_prompt_ideogram_edit(final_res)
+            else:
+                from generators.workflow import normalizza_riferimenti_minimax_edit
+                final_res = normalizza_riferimenti_minimax_edit(final_res, num_images=num_edit_imgs)
             sessione.salva_sessione({"krea2_edit_instruction": final_res})
         else:
             sessione.salva_sessione({"prompt_to_send_img": final_res})

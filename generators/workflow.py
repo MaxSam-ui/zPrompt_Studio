@@ -440,7 +440,7 @@ def prepara_workflow_ideogram46_edit(
     if not valid_imgs:
         raise ValueError("Ideogram 4.6 Edit: missing source image")
 
-    txt = (prompt_testo or "").strip()
+    txt = formatta_prompt_ideogram_edit(prompt_testo)
     if not txt:
         raise ValueError("Ideogram 4.6 Edit: empty edit instruction")
 
@@ -700,6 +700,12 @@ def normalizza_riferimenti_minimax_edit(prompt_testo, num_images=1):
         return f"<Picture {idx}>"
 
     return pattern.sub(_repl, txt)
+
+
+def formatta_prompt_ideogram_edit(prompt_testo):
+    """Ideogram Edit uses plain language: drop the MiniMax prefix and <Picture N> tags."""
+    txt = re.sub(r"^\s*edit\s+<\s*picture\s*1\s*>\s*[:.]\s*", "", prompt_testo or "", flags=re.IGNORECASE)
+    return re.sub(r"<\s*picture\s*([123])\s*>", r"image \1", txt, flags=re.IGNORECASE).strip()
 
 
 def formatta_prompt_minimax_edit(prompt_testo, num_images=1):
