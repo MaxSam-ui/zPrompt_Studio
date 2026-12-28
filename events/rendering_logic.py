@@ -262,7 +262,9 @@ def avvia_generazione_immagine_con_normalizzazione(
     is_edit_mode = "edit" in mode_str or "modifica" in mode_str
     
     if is_edit_mode:
-        modello_immagine_attivo = "MiniMax H3 Image"
+        modelli_edit = workflow_registry.elenca_modelli_edit_immagine()
+        if modello_immagine_attivo not in modelli_edit:
+            modello_immagine_attivo = modelli_edit[0]
         prompt_effettivo = refine_instructions.strip() if (refine_instructions and refine_instructions.strip()) else prompt
         sessione.salva_sessione({
             "krea2_edit_instruction": prompt_effettivo,

@@ -237,6 +237,9 @@ def genera_batch_con_monitor(
                             msg_vlm_prog = f"🧠 VLM Analysis [{idx+1}/{totale_immagini}] ({nome_originale})..."
                             yield msg_vlm_prog, html_galleria_avvio, log.ottieni_tutti_i_log(), stato_gen, gr.update(), prompt_finale
                     
+                    if comfyui_manager.vlm_interrotto:
+                        log.registra(f"Batch: analysis of {nome_originale} interrupted; item skipped.", "WARNING")
+                        continue
                     if not str(prompt_finale or "").strip():
                         log.registra(f"Batch: no valid VLM prompt for {nome_originale}; item skipped.", "WARNING")
                         continue

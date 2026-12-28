@@ -268,6 +268,10 @@ def genera_video_con_monitor(
 
     totale_copie = max(1, int(video_copies))
     ultimo_video_generato = None
+    segmento_non_fuso = None
+    # Every copy extends the same starting film, not the previous copy.
+    is_estensione = bool(stato_gen and stato_gen.get("is_extension"))
+    catena_iniziale = list(stato_gen.get("clip_chain") or []) if is_estensione else []
     file_temporanei_input_da_pulire = []
 
     try:
@@ -440,19 +444,16 @@ def genera_video_con_monitor(
                     taglio_ok = sposta_file_sicuro(clip_generate_temporanee[0], dest_path_finale)
                     
                     if taglio_ok:
-                        if stato_gen and stato_gen.get("is_extension"):
-                            if "clip_chain" not in stato_gen:
-                                stato_gen["clip_chain"] = []
-                                
-                            stato_gen["clip_chain"].append(dest_path_finale)
+                        if is_estensione:
+                            catena_copia = catena_iniziale + [dest_path_finale]
                             
                             prefisso_fuso = "minimax_film_fuso" if m_video_attivo == "MiniMax H3" else "ltx_film_fuso"
                             nuovo_nome_fuso = config.genera_nome_univoco(local_dir, f"{prefisso_fuso}{suff_copia}", "mp4")
                             dest_path_fuso = os.path.abspath(os.path.join(local_dir, nuovo_nome_fuso))
                             
-                            log.registra(f"Extension: Detected {len(stato_gen['clip_chain'])} segments. Starting automatic merge...")
+                            log.registra(f"Extension: Detected {len(catena_copia)} segments. Starting automatic merge...")
                             
-                            if fondi_video_mp4_ffmpeg(stato_gen["clip_chain"], dest_path_fuso, durata_clip=None):
+                            if fondi_video_mp4_ffmpeg(catena_copia, dest_path_fuso, durata_clip=None):
                                 stato_gen["ultimo_video_generato_path"] = dest_path_fuso
                                 sessione.salva_sessione({"ultimo_video_generato_path": dest_path_fuso})
                                 
@@ -462,6 +463,13 @@ def genera_video_con_monitor(
                                 msg_done_ext = prefix_copia + dl.get("video_status_done_extended", "✅ Short film successfully extended and merged! New overall duration recorded.")
                                 ultimo_video_generato = dest_path_fuso
                                 yield dest_path_fuso, msg_done_ext, log.ottieni_tutti_i_log(), stato_gen
+                            else:
+                                # The chain is unchanged, so a retry cannot duplicate this segment.
+                                segmento_non_fuso = dest_path_finale
+                                log.registra(f"Extension: merge failed. New segment kept in {dest_path_finale}", "ERROR")
+                                if os.path.exists(dest_path_fuso):
+                                    try: os.remove(dest_path_fuso)
+                                    except OSError: pass
                         else:
                             if stato_gen:
                                 stato_gen["ultimo_video_generato_path"] = dest_path_finale
@@ -472,6 +480,18 @@ def genera_video_con_monitor(
                             msg_done_std = prefix_copia + dl.get("video_status_done_continuous", "✅ Continuous video of {durata:.1f}s successfully generated!").format(durata=v_durata_effettiva)
                             ultimo_video_generato = dest_path_finale
                             yield dest_path_finale, msg_done_std, log.ottieni_tutti_i_log(), stato_gen
+
+        if segmento_non_fuso:
+            nome_segmento = os.path.basename(segmento_non_fuso)
+            msg_err_fusione = (
+                f"❌ Segmento generato e salvato ({nome_segmento}), ma l'unione al film non è riuscita. Il film di partenza non è cambiato."
+                if is_it else
+                f"❌ Segment generated and saved ({nome_segmento}), but it could not be merged into the film. The original film is unchanged."
+            )
+            if not ultimo_video_generato:
+                msg_err_fusione += " Puoi riprovare." if is_it else " You can try again."
+            yield gr.update(), msg_err_fusione, log.ottieni_tutti_i_log(), stato_gen
+            return
 
         if ultimo_video_generato:
             return

@@ -1,7 +1,10 @@
 """Consume model output without hiding worker failures or waiting forever."""
 from queue import Empty
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from time import monotonic
+
+# Held while a model generates, so that its memory is never freed under it.
+MODEL_IN_USE = Lock()
 
 
 def stream_generation(generate, kwargs, streamer, should_stop, timeout=None,
@@ -14,7 +17,9 @@ def stream_generation(generate, kwargs, streamer, should_stop, timeout=None,
 
     def worker():
         try:
-            generate(**kwargs)
+            with MODEL_IN_USE:
+                if not cancelled.is_set() and not should_stop():
+                    generate(**kwargs)
         except Exception as exc:
             errors.append(exc)
         finally:

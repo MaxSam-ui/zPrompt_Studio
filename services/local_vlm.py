@@ -81,7 +81,10 @@ def _esegui_inferenza_vlm(
 
     try:
         model, processor = yield from load_with_progress(_carica_modello_se_necessario, nome_reale, get_cache_dir(), d)
-        comfyui_manager.start_generation()
+        # Loading can take minutes: honour a stop requested in the meantime.
+        if comfyui_manager.vlm_interrotto:
+            return
+        comfyui_manager.start_generation(reset_interrupt=False)
 
         device = next(model.parameters()).device
         yield VLMStatus(d.get(running_status_key, "..."))
@@ -131,7 +134,7 @@ def _esegui_inferenza_vlm(
             model.generate,
             generation_kwargs,
             streamer,
-            should_stop=lambda: not comfyui_manager.generazione_attiva,
+            should_stop=lambda: comfyui_manager.vlm_interrotto or not comfyui_manager.generazione_attiva,
             timeout=timeout,
         ):
             accumulato += new_text

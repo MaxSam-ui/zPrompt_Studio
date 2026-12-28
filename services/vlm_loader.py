@@ -16,12 +16,13 @@ if not hasattr(torch, "float8_e8m0fnu"):
     setattr(torch, "float8_e8m0fnu", torch.float32)
 
 from core import log, config, sessione, lingua, hardware
+from utils.generation_stream import MODEL_IN_USE
 from transformers import AutoProcessor, AutoTokenizer, StoppingCriteria
 
 class InterruptCriteria(StoppingCriteria):
     def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor, **kwargs) -> bool:
         from services import comfyui_manager
-        return not comfyui_manager.generazione_attiva
+        return comfyui_manager.vlm_interrotto or not comfyui_manager.generazione_attiva
 
 
 PATH_CONFIG_MODELLI = os.path.join(os.path.dirname(__file__), "..", "config", "config_models.json")
@@ -139,7 +140,17 @@ def _normalizza_nome_modello(nome):
     return nome
 
 
-def _libera_memoria_globale():
+def _libera_memoria_globale(attesa_max=30):
+    """Libera il modello solo quando nessuna generazione lo sta usando."""
+    if not MODEL_IN_USE.acquire(timeout=attesa_max):
+        raise RuntimeError("The model is still generating. Try again in a few seconds.")
+    try:
+        _dealloca_modello()
+    finally:
+        MODEL_IN_USE.release()
+
+
+def _dealloca_modello():
     """Esegue una deallocazione forzata e totale rompendo gli hook di accelerate e svuotando i buffer PyTorch."""
     global _modello_corrente, _processor_corrente, _nome_modello_caricato
     log.registra("[VRAM] Starting deep PyTorch deallocation (VRAM + RAM)...")

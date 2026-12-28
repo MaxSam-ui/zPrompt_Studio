@@ -65,9 +65,10 @@ def sanitizza_prompt_vlm(testo):
     testo_pulito = testo_pulito.replace("```", "").strip()
 
     pattern_rimozione = [
-        r'^(?:here is a detailed description of the image|here is a description of the image|this image features|this image depicts|certainly|sure|here is the prompt|descriptive prompt|description|prompt|descrivi|immagine)\b[\s,:\-\.]*',
+        r'^(?:here is a detailed description of the image|here is a description of the image|this image features|this image depicts|certainly|sure|here is the prompt)\b[\s,:\-\.]*',
         r'^(?:the image shows|the image illustrates|the photo shows|the photograph shows|the picture shows|this portrait shows|this shot features)\b[\s,:\-\.]*',
-        r'^(?:disegno|fotografia|scatto|ritratto)\b[\s,:\-\.]*'
+        # Single words are labels only before a colon: "Ritratto di una donna" is user text.
+        r'^(?:descriptive prompt|description|prompt|descrivi|immagine|disegno|fotografia|scatto|ritratto)\s*:\s*'
     ]
 
     for pat in pattern_rimozione:

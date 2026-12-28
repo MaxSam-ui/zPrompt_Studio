@@ -8,7 +8,19 @@ from core import log
 
 STUDIO_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from core.runtime_paths import prepare_runtime_files
-SETTINGS_FILE = str(prepare_runtime_files(STUDIO_ROOT_DIR))
+try:
+    SETTINGS_FILE = str(prepare_runtime_files(STUDIO_ROOT_DIR))
+except json.JSONDecodeError as exc:
+    # Start with defaults and leave the unreadable file untouched, so the user can fix it.
+    SETTINGS_FILE = os.path.join(STUDIO_ROOT_DIR, "data", "settings.json")
+    if not os.path.exists(SETTINGS_FILE):
+        SETTINGS_FILE = os.path.join(STUDIO_ROOT_DIR, "settings.json")
+    log.registra(
+        f"'{SETTINGS_FILE}' is not valid JSON (line {exc.lineno}, column {exc.colno}: {exc.msg}). "
+        "Windows paths need double backslashes, for example D:\\\\ComfyUI. "
+        "Fix the file and restart: default settings are in use until then.",
+        "ERROR"
+    )
 
 DEFAULT_SETTINGS = {
     "COMFYUI_DIR": "C:\\ComfyUI_windows_portable",
@@ -236,7 +248,8 @@ TIPI_INQUADRATURA = _config.get("SHOT_TYPES", DEFAULT_SETTINGS["SHOT_TYPES"])
 TIPI_ZOOM = _config.get("CAMERA_MOTIONS", DEFAULT_SETTINGS["CAMERA_MOTIONS"])
 
 def genera_nome_univoco(directory, prefisso, estensione):
-    pattern = os.path.join(directory, f"{prefisso}_*.{estensione}")
+    # Escape: brackets in folder or file names are literal, not wildcards.
+    pattern = os.path.join(glob.escape(str(directory)), f"{glob.escape(prefisso)}_*.{estensione}")
     esistenti = glob.glob(pattern)
     max_num = 0
     for f in esistenti:
@@ -247,6 +260,8 @@ def genera_nome_univoco(directory, prefisso, estensione):
             if num_part.isdigit():
                 max_num = max(max_num, int(num_part))
     nuovo_num = max_num + 1
+    while os.path.exists(os.path.join(directory, f"{prefisso}_{nuovo_num:04d}.{estensione}")):
+        nuovo_num += 1
     return f"{prefisso}_{nuovo_num:04d}.{estensione}"
 
 def elenca_lora(cartella):
