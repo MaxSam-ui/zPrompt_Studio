@@ -28,3 +28,6 @@ workflows/custom/
 
 # Private runtime configuration and sessions
 data/
+
+# Automated tests are not part of the app
+/tests/
