@@ -126,16 +126,16 @@ def compila_galleria_html(immagini_list, percorso_selezionato=None, percorso_des
     else:
         is_edit_mode = bool(edit_mode)
 
-    if immagini_list:
-        viste = set()
-        immagini_uniche = []
-        for img in immagini_list:
-            if img:
-                norm_p_check = norm_path_sicuro(img)
-                if norm_p_check not in viste:
-                    viste.add(norm_p_check)
-                    immagini_uniche.append(img)
-        immagini_list = immagini_uniche
+    # Thumbnails keep their position in the full list, which is what clicks refer to.
+    voci = []
+    viste = set()
+    for idx, img in enumerate(immagini_list or []):
+        if img:
+            norm_p_check = norm_path_sicuro(img)
+            if norm_p_check not in viste:
+                viste.add(norm_p_check)
+                voci.append((idx, img))
+    immagini_list = [img for _, img in voci]
 
     ha_immagini_accessibili = False
     if immagini_list:
@@ -171,10 +171,7 @@ def compila_galleria_html(immagini_list, percorso_selezionato=None, percorso_des
                     edit_norms.append(enorm)
 
     items_html = ""
-    for idx, img_path in enumerate(immagini_list):
-        if not img_path:
-            continue
-            
+    for idx, img_path in voci:
         abs_path = os.path.abspath(img_path)
         if not os.path.exists(abs_path):
             continue
@@ -230,7 +227,7 @@ def compila_galleria_html(immagini_list, percorso_selezionato=None, percorso_des
         
         items_html += f"""
         <div class="gallery-item-wrapper{classe_selected}" data-idx="{idx}">
-            <img src="{url_servito}" class="gallery-thumbnail" data-idx="{idx}">
+            <img src="{url_servito}" class="gallery-thumbnail" data-idx="{idx}" loading="lazy" decoding="async">
             {btn_delete_html}
             {badges_html}
             <button class="gallery-item-btn-expand" data-idx="{idx}" data-src="{url_servito}" title="{lbl_expand}">🔍</button>

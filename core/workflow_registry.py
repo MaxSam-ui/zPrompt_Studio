@@ -94,8 +94,12 @@ DEFAULT_WORKFLOW_PARAMS = {
 }
 
 
+_ultimo_errore_parametri = None
+
+
 def ottieni_parametri_avanzati_workflow() -> Dict[str, Any]:
-    """Legge il file da disco e ripristina la configurazione ottimizzata se non presente o corrotta."""
+    """Legge il file da disco. Se manca lo crea; se è illeggibile usa i valori predefiniti senza toccarlo."""
+    global _ultimo_errore_parametri
     if not os.path.exists(PATH_WORKFLOW_PARAMS):
         try:
             with open(PATH_WORKFLOW_PARAMS, "w", encoding="utf-8") as f:
@@ -112,15 +116,18 @@ def ottieni_parametri_avanzati_workflow() -> Dict[str, Any]:
             if not dati or not isinstance(dati, dict):
                 raise ValueError("File JSON vuoto o non valido")
             
+            _ultimo_errore_parametri = None
             return dati
     except Exception as e:
-        log.registra(f"Error reading workflow_params.json ({e}). Re-creating default configuration...", "WARNING")
-        try:
-            with open(PATH_WORKFLOW_PARAMS, "w", encoding="utf-8") as f:
-                json.dump(DEFAULT_WORKFLOW_PARAMS, f, indent=2, ensure_ascii=False)
-            return DEFAULT_WORKFLOW_PARAMS
-        except Exception:
-            return DEFAULT_WORKFLOW_PARAMS
+        # Keep the file: it holds the user's customizations and can be repaired by hand.
+        if str(e) != _ultimo_errore_parametri:
+            _ultimo_errore_parametri = str(e)
+            log.registra(
+                f"'{PATH_WORKFLOW_PARAMS}' cannot be read ({e}). Default parameters are in use; "
+                "the file was not changed, fix it to restore your customizations.",
+                "ERROR"
+            )
+        return DEFAULT_WORKFLOW_PARAMS
 
 
 MODELLI_IMMAGINE: Dict[str, Dict[str, Any]] = {

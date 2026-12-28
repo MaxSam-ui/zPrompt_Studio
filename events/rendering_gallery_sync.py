@@ -1,7 +1,6 @@
 # events/rendering_gallery_sync.py
 
 import os
-import shutil
 import random
 import gradio as gr
 from utils.gallery_commands import deletion_index, remove_gallery_references
@@ -17,9 +16,6 @@ from utils.media_utils import (
     recupera_soggetto_scena,
     pulisci_lista_percorsi_galleria
 )
-
-
-MAX_GALLERY_HTML_DISPLAY = 100
 
 
 def toggle_edit_image_selection(current_list, clicked_path, toggle_off_if_present=True):
@@ -102,20 +98,12 @@ def svuota_vista_galleria(stato_gen):
     
     nuovo_html = compila_galleria_html([], percorso_selezionato=None, percorso_destinazione=None, edit_mode=False)
     
-    subjects_dir = os.path.join(config.STUDIO_OUTPUT_DIR, "subjects")
-    if os.path.exists(subjects_dir):
-        try:
-            shutil.rmtree(subjects_dir)
-            os.makedirs(subjects_dir, exist_ok=True)
-        except Exception:
-            pass
-            
     s_attiva = sessione.carica_ultima_sessione()
     lang = s_attiva.get("lingua_selezionata", "IT")
     dl = lingua.LINGUE.get(lang, lingua.LINGUE.get("IT", {}))
     msg_clear = dl.get("gallery_cleared", "🧹 Gallery history cleared!")
     
-    log.registra("Gallery: Cleared visual session history (classic and storyboard) and subjects archive.")
+    log.registra("Gallery: Cleared visual session history (classic and storyboard). Files on disk were kept.")
     return (
         gr.update(value=nuovo_html), 
         gr.update(value=nuovo_html), 
@@ -383,8 +371,6 @@ def gestisci_trigger_galleria_html(cmd, stato_gen):
                 stato_gen["seed_attuali_cumulati"] = seed_attuali_cumulati
                 stato_gen["seed_attuali"] = seed_attuali_singoli
 
-                immagini_visibili = immagini_generate[-MAX_GALLERY_HTML_DISPLAY:] if len(immagini_generate) > MAX_GALLERY_HTML_DISPLAY else immagini_generate
-
                 s_reale = sessione.carica_ultima_sessione()
                 percorso_sel_corrente = stato_gen.get("percorso_immagine_selezionata") or s_reale.get("percorso_immagine_selezionata")
                 if percorso_sel_corrente == percorso_elimina:
@@ -406,7 +392,7 @@ def gestisci_trigger_galleria_html(cmd, stato_gen):
                 sessione.salva_sessione({"edit_selected_images": edit_correnti})
 
                 html_sincronizzato = compila_galleria_html(
-                    immagini_visibili,
+                    immagini_generate,
                     percorso_selezionato=percorso_sel_corrente,
                     percorso_destinazione=percorso_dest_corrente,
                     edit_selected_images=edit_correnti
@@ -576,8 +562,7 @@ def gestisci_trigger_galleria_batch_html(cmd, stato_gen):
                 stato_gen["immagini_generate_batch"] = immagini_generate
                 sessione.salva_sessione({"immagini_generate_batch": immagini_generate})
 
-                immagini_visibili = immagini_generate[-MAX_GALLERY_HTML_DISPLAY:] if len(immagini_generate) > MAX_GALLERY_HTML_DISPLAY else immagini_generate
-                html_galleria = compila_galleria_html(immagini_visibili, edit_mode=False)
+                html_galleria = compila_galleria_html(immagini_generate, edit_mode=False)
                 label_aggiornata = gr.update(label=f"{label_base} ({len(immagini_generate)})")
                 
                 return stato_gen, gr.update(value=html_galleria), gr.update(), gr.update(), label_aggiornata
@@ -611,8 +596,7 @@ def ricarica_vista_galleria_batch(stato_gen):
     stato_gen["immagini_generate_batch"] = immagini_esistenti
     sessione.salva_sessione({"immagini_generate_batch": immagini_esistenti})
     
-    immagini_visibili = immagini_esistenti[-MAX_GALLERY_HTML_DISPLAY:] if len(immagini_esistenti) > MAX_GALLERY_HTML_DISPLAY else immagini_esistenti
-    nuovo_html = compila_galleria_html(immagini_visibili, edit_mode=False)
+    nuovo_html = compila_galleria_html(immagini_esistenti, edit_mode=False)
     lang = s_attiva.get("lingua_selezionata", "IT")
     dl = lingua.LINGUE.get(lang, lingua.LINGUE.get("IT", {}))
     label_base = dl.get("stato_galleria", "Gallery Status")
