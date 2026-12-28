@@ -5,6 +5,7 @@ import gradio as gr
 
 from core import sessione, log, lingua, config, workflow_registry
 from services import local_vlm, comfyui_manager
+from utils.ui_stream import only_changes
 
 from events.rendering_ui_sync import (
     gestisci_cambio_modello_immagine,
@@ -236,6 +237,7 @@ def avvia_affinamento_adattivo(prompt_corrente, istruzioni, modello, gen_mode, s
         comfyui_manager.generazione_attiva = False
 
 
+@only_changes(1, 2, 3)
 def avvia_generazione_immagine_con_normalizzazione(
     count, m_vlm, sugg_v, sys_p, hints, prompt,
     l1_n, l1_s, l2_n, l2_s, l3_n, l3_s,
@@ -330,6 +332,7 @@ def gestisci_compilazione_testo_storyboard(prompt, m_vlm, sugg_storyboard, story
     yield from compila_solo_testo_storyboard(prompt, m_vlm, sugg_storyboard, storyboard_pannelli, stato_gen)
 
 
+@only_changes(1, 2)
 def avvia_taglio_storyboard_con_monitor(
     count,
     l1_n, l1_s, l2_n, l2_s, l3_n, l3_s,

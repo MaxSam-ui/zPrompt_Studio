@@ -173,6 +173,10 @@ def monitora_e_salva_singolo_task(
             return
         elif event_type == 'timeout':
             msg_timeout = dl.get("story_timeout_refine", "⏳ Timeout copy {copia_idx}.").format(copia_idx=copia_idx+1, idx=copia_idx+1)
+            if comfyui_manager.annulla_lavoro_scaduto(prompt_id):
+                yield "❌ " + msg_timeout.lstrip("⏳ "), False, None, seed_usato
+                return
+            # Not in the queue any more: it may have just finished, so look for the file.
             yield msg_timeout, False, None, seed_usato
             continue
 
@@ -447,6 +451,10 @@ def esegui_rendering_comfyui_edit(
                 _cleanup_temp_inputs()
                 return
             elif event_type == 'timeout':
+                if comfyui_manager.annulla_lavoro_scaduto(prompt_id):
+                    yield "❌ Timeout waiting for ComfyUI for image edit.", False, None, seed_pulito
+                    _cleanup_temp_inputs()
+                    return
                 yield "⏳ Timeout waiting for ComfyUI for image edit.", False, None, seed_pulito
                 continue
 

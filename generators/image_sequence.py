@@ -154,14 +154,15 @@ def genera_sequenza_immagini(
     # FASE 2A: INVIO IMMEDIATO DI TUTTI I PROMPT ALLA CODA DI COMFYUI
     # =========================================================================
     log.registra(f"Sequence AI: Enqueuing {totale_scatti} shots immediately into ComfyUI queue (Locked Seed: [{seed_base}])...")
+    html_corrente = compila_galleria_html(immagini_generate)
     msg_enqueuing = f"🔌 Enqueuing all {totale_scatti} sequence shots to ComfyUI..."
-    yield msg_enqueuing, compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
+    yield msg_enqueuing, html_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
 
     task_in_coda = []
     for idx, prompt_singolo in enumerate(prompts_list):
         if not comfyui_manager.generazione_attiva:
             msg_stop = dl.get("batch_status_interrupted", "⏹️ Generation interrupted.")
-            yield msg_stop, compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
+            yield msg_stop, html_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
             return
 
         seed_scatto = seed_base
@@ -175,7 +176,7 @@ def genera_sequenza_immagini(
 
         if err_msg or prompt_id is None:
             log.registra(f"Sequence AI Error during enqueue for shot {idx+1}: {err_msg}", "ERROR")
-            yield f"❌ Enqueue Error on Shot {idx+1}: {err_msg}", compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
+            yield f"❌ Enqueue Error on Shot {idx+1}: {err_msg}", html_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
             return
 
         task_in_coda.append({
@@ -199,11 +200,11 @@ def genera_sequenza_immagini(
 
         if not comfyui_manager.generazione_attiva:
             msg_stop = dl.get("batch_status_interrupted", "⏹️ Generation interrupted.")
-            yield msg_stop, compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
+            yield msg_stop, html_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
             return
 
         msg_inizio_scatto = f"📸 Rendering Sequence Shot {idx+1}/{totale_scatti} (Seed {seed_scatto_corrente}) in progress..."
-        yield msg_inizio_scatto, compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
+        yield msg_inizio_scatto, html_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
 
         for status_msg, is_done, final_path, seed_pulito in monitora_e_salva_singolo_task(
             prompt_id, wf, prompt_singolo, modello_immagine_attivo,
@@ -212,11 +213,11 @@ def genera_sequenza_immagini(
         ):
             if not comfyui_manager.generazione_attiva:
                 msg_stop = dl.get("batch_status_interrupted", "⏹️ Generation interrupted.")
-                yield msg_stop, compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
+                yield msg_stop, html_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
                 return
 
             if status_msg.startswith("❌") or status_msg.startswith("⏹️"):
-                yield status_msg, compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
+                yield status_msg, html_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
                 return
 
             if is_done and final_path:
@@ -230,12 +231,12 @@ def genera_sequenza_immagini(
                     "seed_attuali_cumulati": seed_attuali
                 })
                 
-                html_passo = compila_galleria_html(immagini_generate)
+                html_corrente = compila_galleria_html(immagini_generate)
                 msg_done = f"✅ Shot {idx+1}/{totale_scatti} completed!"
-                yield msg_done, html_passo, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
+                yield msg_done, html_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
             else:
                 msg_prog = f"🎨 Rendering Sequence Shot {idx+1}/{totale_scatti}: {status_msg}"
-                yield msg_prog, compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
+                yield msg_prog, html_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, prompt_multiline, gr.update()
 
     target_sel = immagini_generate[-1] if immagini_generate else None
     stato_gen["percorso_immagine_selezionata"] = target_sel

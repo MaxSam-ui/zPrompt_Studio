@@ -144,8 +144,11 @@ def genera_video_con_monitor_passo_comfy(
                 return
             elif event_type == 'timeout':
                 msg_timeout = dl.get("video_status_timeout", "⏳ Timeout waiting for ComfyUI for clip {clip_idx}.").format(clip_idx=clip_idx+1)
-                yield gr.update(), msg_timeout, log.ottieni_tutti_i_log(), state_ref
-                return
+                if comfyui_manager.annulla_lavoro_scaduto(p_id):
+                    yield gr.update(), msg_timeout, log.ottieni_tutti_i_log(), state_ref
+                    return
+                # Not in the queue any more: it may have just finished, so look for the file.
+                break
 
         if is_stale_interrupt and tentativo == 0:
             log.registra(f"[Video Engine] Residual interruption detected for clip {clip_idx+1}. Retrying in 0.5s...")

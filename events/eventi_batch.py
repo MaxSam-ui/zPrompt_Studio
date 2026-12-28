@@ -5,6 +5,7 @@ import os
 import gradio as gr
 from core import config, sessione, lingua
 from services import comfyui_manager
+from utils.ui_stream import only_changes
 from events.rendering_ui_sync import gestisci_cambio_modello_immagine_batch
 from events.rendering_logic import gestisci_rimozione_lora_batch, gestisci_aggiunta_lora_batch
 from events.rendering_gallery_sync import (
@@ -76,6 +77,7 @@ def gestisci_skip_batch_sicura():
     return comfyui_manager.salta_generazione_corrente()
 
 
+@only_changes(1, 2)
 def gestisci_generazione_batch_con_monitor(*args):
     from generators.batch import genera_batch_con_monitor
     try:

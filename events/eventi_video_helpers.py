@@ -5,6 +5,7 @@ import gradio as gr
 from core import config, sessione, log, lingua
 from services import comfyui_manager
 from utils.media_utils import calcola_stato_spia_video
+from utils.ui_stream import only_changes
 
 
 def _ottieni_traduzione_istantanea(chiave):
@@ -336,6 +337,7 @@ def gestisci_rimozione_lora_vid(c):
     return nuovo_count, aggiorna_riga2, aggiorna_riga3, reset_name2, reset_str2, reset_name3, reset_str3
 
 
+@only_changes(2)
 def gestisci_generazione_video_con_monitor(*args):
     from generators.video import genera_video_con_monitor
     try:

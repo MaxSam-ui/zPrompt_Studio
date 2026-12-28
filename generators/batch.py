@@ -339,15 +339,14 @@ def genera_batch_con_monitor(
                 return
 
             last_progress_yield = 0
+            immagini_attuali = list(stato_gen.get("immagini_generate_batch", []))
+            html_corrente = compila_galleria_html(immagini_attuali)
             for status_msg, is_done, final_path, seed_pulito in monitora_e_salva_singolo_task(
                 prompt_id, wf, prompt_testo, modello_immagine_attivo,
                 seed_usato, copia_idx, totale_copie,
                 ws_url, dl, sub_dir=config.STUDIO_BATCH_SUBDIR,
                 nome_sorgente_specifico=nome_base_input
             ):
-                immagini_attuali = list(stato_gen.get("immagini_generate_batch", []))
-                html_corrente = compila_galleria_html(immagini_attuali)
-
                 if status_msg.startswith("⏹️"):
                     comfyui_manager.end_batch()
                     yield status_msg, html_corrente, log.ottieni_tutti_i_log(), stato_gen, gr.update(label=f"{dl.get('stato_galleria', 'Gallery Status')} ({len(immagini_attuali)})"), prompt_testo

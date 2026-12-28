@@ -109,6 +109,7 @@ def genera_immagine_con_monitor(
             yield dl.get("img_sending_edit_queue", "🔌 Sending edit request to ComfyUI..."), html_galleria_avvio, gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
             
             edit_output = None
+            html_edit_corrente = compila_galleria_html(immagini_generate, edit_selected_images=edit_imgs, edit_mode=True)
             for status_msg, is_done, final_path, seed_pulito in esegui_rendering_comfyui_edit(
                 edit_prompt_effettivo, img_seed_mode, img_seed, steps, sampler_name, scheduler,
                 edit_grounding_effettivo, input_image_path, ws_url, dl, sub_dir=config.STUDIO_IMG_SUBDIR,
@@ -123,7 +124,7 @@ def genera_immagine_con_monitor(
                     seed_attuali.append(seed_pulito)
                     yield status_msg, compila_galleria_html(immagini_generate, edit_selected_images=[], edit_mode=True), gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
                 else:
-                    yield status_msg, compila_galleria_html(immagini_generate, edit_selected_images=edit_imgs, edit_mode=True), gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
+                    yield status_msg, html_edit_corrente, gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
                     
                 if status_msg.startswith(("❌", "⏹", "⏭", "⚠")):
                     return

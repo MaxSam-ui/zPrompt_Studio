@@ -476,6 +476,32 @@ def interrompi_comfyui():
         return "⏹️ Interrupted (ComfyUI offline)."
 
 
+def annulla_lavoro_scaduto(prompt_id):
+    """Cancel one timed-out job. Returns False if ComfyUI no longer has it or is unreachable.
+
+    The job is looked up first: older ComfyUI versions ignore the id sent to
+    /interrupt and would stop whatever is running.
+    """
+    try:
+        coda = requests.get(config.COMFYUI_URL + "/queue", timeout=5).json()
+
+        def presente(chiave):
+            return any(len(voce) > 1 and str(voce[1]) == str(prompt_id) for voce in coda.get(chiave) or [])
+
+        if presente("queue_running"):
+            risposta = requests.post(config.COMFYUI_URL + "/interrupt", json={"prompt_id": prompt_id}, timeout=5)
+        elif presente("queue_pending"):
+            risposta = requests.post(config.COMFYUI_URL + "/queue", json={"delete": [prompt_id]}, timeout=5)
+        else:
+            return False
+        risposta.raise_for_status()
+        log.registra(f"[TIMEOUT] ComfyUI job {prompt_id} cancelled.", "WARNING")
+        return True
+    except Exception as e:
+        log.registra(f"Unable to cancel timed-out ComfyUI job {prompt_id}: {e}", "WARNING")
+        return False
+
+
 def salta_generazione_corrente():
     """
     Sends interrupt signal to ComfyUI to skip ONLY the current generation.

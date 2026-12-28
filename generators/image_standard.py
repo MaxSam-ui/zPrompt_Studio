@@ -30,11 +30,12 @@ def genera_immagine_standard(
     Sends real-time progress to UI and populates gallery progressively.
     """
     totale_copie = int(copie)
+    html_corrente = compila_galleria_html(imm_gen_esistenti)
 
     for copia_idx in range(totale_copie):
         if not comfyui_manager.generazione_attiva:
             msg_stop = dl.get("batch_status_interrupted", "⏹️ Generation interrupted.")
-            yield msg_stop, compila_galleria_html(imm_gen_esistenti)
+            yield msg_stop, html_corrente
             return
 
         for status_msg, is_done, final_path, seed_pulito in esegui_rendering_comfyui_core(
@@ -48,9 +49,8 @@ def genera_immagine_standard(
             if is_done and final_path:
                 imm_gen_esistenti.append(final_path)
                 seed_esistenti.append(seed_pulito)
-                yield status_msg, compila_galleria_html(imm_gen_esistenti)
-            else:
-                yield status_msg, compila_galleria_html(imm_gen_esistenti)
+                html_corrente = compila_galleria_html(imm_gen_esistenti)
+            yield status_msg, html_corrente
 
             if status_msg.startswith("❌") or status_msg.startswith("⏹️"):
                 return
