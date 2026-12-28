@@ -1,0 +1,8 @@
+REFERENCE IMAGE 1 (OPENING / PRIMARY REFERENCE):
+'{prompt_img}'
+
+REFERENCE IMAGE 2 (SECONDARY / ENDING REFERENCE):
+'{desc_last_frame}'
+
+REFERENCE CONTINUITY DIRECTIVE:
+Preserve the recurring identities, wardrobe and visual details from these reference images across the sequence. Reference mode does not enforce a native first/last frame lock; use clear chronological actions and framing transitions to connect the opening and closing visual states smoothly.

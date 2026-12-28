@@ -13,10 +13,10 @@ def ottieni_mappa_workflow_attivi() -> dict:
     workflows_dir = os.path.join(config.STUDIO_ROOT_DIR, "workflows")
     return {
         "Z-Image Turbo": config.WF_ZIMAGE_FILE,
-        "Flux.2 Klein": os.path.join(workflows_dir, "flux2_klein_api.json"),
+        "Ideogram 4.6": config.WF_IDEOGRAM46_FILE,
+        "Ideogram 4.6 Edit": config.WF_IDEOGRAM46_EDIT_FILE,
         "Krea-2 Turbo": config.WF_KREA2_FILE,
-        "Krea-2 Edit": config.WF_KREA2_EDIT_FILE,
-        "Qwen Image 2.1 Edit": os.path.join(workflows_dir, "qwen_image_2.1_edit_api.json"),
+        "MiniMax H3 Image Edit": config.WF_MINIMAX_EDIT_FILE,
         "LTX-2.5 Video": config.WF_LTX_FILE,
         "MiniMax H3 Video": config.WF_MINIMAX_FILE
     }
@@ -57,6 +57,10 @@ def estrai_modelli_da_workflow_json(file_path: str) -> dict:
                 title = node.get("_meta", {}).get("title", "LoRA")
                 modelli[f"LoRA ({title})"] = {"path": inputs["lora_name"], "cat": "lora"}
 
+            if "model_name" in inputs:
+                title = node.get("_meta", {}).get("title", "Upscaler")
+                modelli[f"Upscaler ({title})"] = {"path": inputs["model_name"], "cat": "latent_upscale"}
+
     except Exception as e:
         log.registra(f"Error during dynamic extraction of workflow '{file_path}': {e}", "WARNING")
 
@@ -71,7 +75,8 @@ def verifica_presenza_modello_multi_path(rel_path: str, categoria: str) -> tuple
         "unet": ["unet", "diffusion_models"],
         "clip": ["clip", "text_encoders"],
         "vae": ["vae"],
-        "lora": ["loras", "lora"]
+        "lora": ["loras", "lora"],
+        "latent_upscale": ["latent_upscale_models", "upscale_models"]
     }
 
     sotto_cartelle = mappa_cartelle.get(categoria, [categoria])

@@ -59,6 +59,7 @@ stato_iniziale = {
     "seed_attuali": s.get("seed_attuali_cumulati", []),
     "percorso_immagine_selezionata": s.get("percorso_immagine_selezionata", None),
     "percorso_immagine_destinazione": s.get("percorso_immagine_destinazione", None),
+    "edit_selected_images": s.get("edit_selected_images", []),
     "immagini_generate_cumulate": s.get("immagini_generate_cumulate", []),
     "lista_frame_storyboard_attivi": s.get("lista_frame_storyboard_attivi", []),
     "seed_attuali_cumulati": s.get("seed_attuali_cumulati", []),

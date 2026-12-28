@@ -150,7 +150,7 @@ def scrivi_sceneggiatura_automatica(prompt_img, model_vid, idea_utente, durata_t
         _verifica_stop_regia()
 
         from core.config import TIPI_INQUADRATURA, TIPI_ZOOM
-        lista_inquadrature = ", ".join([f"'{i}'" for i in TIPI_INQUADRATURA])
+        lista_inquadrature = ", ".join([f"'{i}'" for i in TIPI_INQUADRATURA if "[Format]" not in str(i)])
         lista_zoom_str = ", ".join([f"'{z}'" for z in TIPI_ZOOM])
     
         dur_f = float(durata_totale)
@@ -633,9 +633,18 @@ def passa_timeline_a_gemma(prompt_img, model_vid, testo, audio_descrizione="", v
             section_names = MINIMAX_BASE_SECTIONS if prompt_format == 'base' else MINIMAX_SECTIONS
             body_key = 'integrated_multimodal_description' if prompt_format == 'base' else 'detailed_description'
             references = 0 if is_t2v else int(bool(filepath_start)) + int(has_last_frame) + int(bool(filepath_middle))
+            minimax_frame_block = frame_block
+            if (profile.get('image_mode') == 'references' and not is_t2v and has_last_frame and desc_last_frame):
+                minimax_frame_block = compose_system(
+                    'Video_First_Last_Reference_Context.txt',
+                    prompt_img=prompt_img,
+                    desc_last_frame=desc_last_frame,
+                )
+                if filepath_middle:
+                    minimax_frame_block += "\n" + compose_system('Video_Middle_Context.txt', description=middle_description)
             clip_number = iter(range(1, len(lista_scene) + 1))
             numbered_timeline = re.sub(r'(?m)^- ', lambda _: f'[[CLIP_{next(clip_number)}]] ', cronologia)
-            source = (f"AUTHORITATIVE SUBJECT:\n{soggetto}\n{frame_block}\n"
+            source = (f"AUTHORITATIVE SUBJECT:\n{soggetto}\n{minimax_frame_block}\n"
                       f"AUTHORITATIVE TIMELINE:\n{numbered_timeline}{audio_section}")
             instruction = minimax_compiler_instruction(source, references, direct=True, format=prompt_format)
             instruction += ('\n\n' + compose_system('Video_Director_Style.txt', stile_regole_testo=stile_regole_testo))

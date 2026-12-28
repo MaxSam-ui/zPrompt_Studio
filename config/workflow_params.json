@@ -5,8 +5,17 @@
     "hires_upscale_method": "nearest-exact",
     "default_cfg": 1.0
   },
-  "flux2": {
-    "default_cfg": 1.0
+  "ideogram46": {
+    "mu": 1.25,
+    "std": 2.25,
+    "alpha": 0.25,
+    "magic_temperature": 0.7,
+    "magic_top_k": 20,
+    "magic_top_p": 0.8,
+    "snapback_change_threshold": 15.0,
+    "snapback_blur": 8.0,
+    "snapback_feather": 60.0,
+    "snapback_shade_match": true
   },
   "krea2": {
     "enhancer": {
@@ -33,19 +42,10 @@
       "bongmath": true
     }
   },
-  "krea2_edit": {
-    "resize": {
-      "resize_type": "scale height",
-      "scale_method": "area"
-    },
-    "tiled_vae": {
-      "upscale": -1,
-      "tile": false,
-      "tile_size": 512,
-      "overlap": 64,
-      "temporal_size": 4096,
-      "temporal_overlap": 64
-    }
+  "minimax_h3_edit": {
+    "sigmas_6_step": "1.0, 0.9675236940383911, 0.8875485062599182, 0.75, 0.5327739119529724, 0.23200887441635132, 0.0",
+    "default_min_mp": 4.0,
+    "max_mp": 16.0
   },
   "ltx_video": {
     "stability_prefix": "",
@@ -73,15 +73,13 @@
     }
   },
   "minimax_h3": {
-    "default_steps": 8,
+    "default_steps": 10,
     "default_denoise": 1.0,
-    "default_scheduler": "beta",
-    "shift_video": 12,
-    "shift_audio": 3,
-    "sampler_name": "dual_clock_euler",
+    "default_scheduler": "simple",
+    "bypass_clarity": true,
+    "bypass_tonemap": true,
     "video_format": {
-      "crf": 19,
-      "pix_fmt": "yuv420p"
+      "bit_depth": 8
     }
   }
 }

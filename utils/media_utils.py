@@ -428,8 +428,20 @@ def carica_da_immagine_upload(filepath, stato_gen):
         stato_gen["percorso_immagine_selezionata"] = filepath
         if seed is not None:
             stato_gen["seed_attuali"] = [seed]
-        
-        html_galleria = compila_galleria_html(existing_list, percorso_selezionato=filepath)
+
+        is_edit_upload = ("edit" in str(generation_mode).lower() or "modifica" in str(generation_mode).lower())
+        if is_edit_upload:
+            from events.rendering_gallery_sync import toggle_edit_image_selection
+            prev_edit_imgs = stato_gen.get("edit_selected_images")
+            if not isinstance(prev_edit_imgs, list):
+                prev_edit_imgs = s_sessione.get("edit_selected_images", [])
+            nuovi_edit_imgs = toggle_edit_image_selection(prev_edit_imgs, filepath, toggle_off_if_present=False)
+            stato_gen["edit_selected_images"] = nuovi_edit_imgs
+            html_galleria = compila_galleria_html(existing_list, edit_selected_images=nuovi_edit_imgs, edit_mode=True)
+        else:
+            nuovi_edit_imgs = None
+            stato_gen["percorso_immagine_selezionata"] = filepath
+            html_galleria = compila_galleria_html(existing_list, percorso_selezionato=filepath, edit_mode=False)
         
         base_name = os.path.splitext(os.path.basename(filepath))[0]
         base_name_pulito = depura_nome_file_infinito(base_name)
@@ -437,12 +449,13 @@ def carica_da_immagine_upload(filepath, stato_gen):
         soggetto_recuperato = recupera_soggetto_scena(prompt) if prompt else ""
 
         sessione.salva_sessione({
-            "prompt_to_send_img": prompt if prompt else "",
-            **({"sceneggiatura_prompt": soggetto_recuperato} if soggetto_recuperato and soggetto_recuperato.strip() else {}),
+            **({"prompt_to_send_img": prompt if prompt else ""} if not is_edit_upload else {}),
+            **({"edit_selected_images": nuovi_edit_imgs} if is_edit_upload else {}),
+            **({"sceneggiatura_prompt": soggetto_recuperato} if soggetto_recuperato and soggetto_recuperato.strip() and not is_edit_upload else {}),
             "img_seed": str(seed) if seed is not None else "",
             "img_seed_mode": "fixed" if seed is not None else "randomize",
             "nome_immagine_sorgente": base_name_pulito,
-            "percorso_immagine_selezionata": filepath,
+            "percorso_immagine_selezionata": stato_gen["percorso_immagine_selezionata"],
             lista_key: existing_list
         })
         

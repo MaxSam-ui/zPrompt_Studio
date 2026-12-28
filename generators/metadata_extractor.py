@@ -35,10 +35,11 @@ def _api_metadata(graph):
         positive = inputs.get('positive')
         guide = linked(inputs.get('guider'))
         if guide:
-            positive = graph.get(guide[0], {}).get('inputs', {}).get('positive')
+            g_inputs = graph.get(guide[0], {}).get('inputs', {})
+            positive = g_inputs.get('positive', g_inputs.get('conditioning'))
         for pkey in ancestors(linked(positive)):
             pnode = graph[pkey]
-            if pnode.get('class_type') in ('CLIPTextEncode', 'TextEncodeQwenImage21', 'Krea2EditGroundedEncode'):
+            if pnode.get('class_type') in ('CLIPTextEncode', 'MiniMaxH3ImageConditioning', 'Ideogram46MagicPrompt', 'TextEncodeQwenImage21', 'Krea2EditGroundedEncode'):
                 text = pnode['inputs'].get('prompt', pnode['inputs'].get('text'))
                 if isinstance(text, str) and text.strip(): prompts.add(text)
         seed = inputs.get('seed', inputs.get('noise_seed'))
@@ -77,7 +78,10 @@ def estrai_info_da_immagine(im_pil):
         
         if isinstance(wf, dict):
             # Controllo Z-Image Turbo (Nodo 45 per Prompt, 44 per Seed)
-            if wf.get("59", {}).get("class_type") == "TextEncodeQwenImage21":
+            if wf.get("6", {}).get("class_type") == "MiniMaxH3ImageConditioning":
+                prompt = wf["6"].get("inputs", {}).get("prompt", "")
+                seed = wf.get("7", {}).get("inputs", {}).get("noise_seed")
+            elif wf.get("59", {}).get("class_type") == "TextEncodeQwenImage21":
                 prompt = wf["59"].get("inputs", {}).get("prompt", "")
                 seed = wf.get("61", {}).get("inputs", {}).get("seed")
             elif "45" in wf:
@@ -89,9 +93,9 @@ def estrai_info_da_immagine(im_pil):
                 prompt = wf["100"].get("inputs", {}).get("text", "")
                 if "102" in wf:
                     seed = wf["102"].get("inputs", {}).get("seed")
-            # Controllo Flux.2 Klein & Krea-2 Turbo Legacy (Nodo 5 per Prompt, 12 o 8 per Seed)
+            # Controllo Ideogram 4.6 & Krea-2 Turbo Legacy (Nodo 5 per Prompt, 12 o 8 per Seed)
             elif "5" in wf:
-                prompt = wf["5"].get("inputs", {}).get("value", "") or wf["5"].get("inputs", {}).get("text", "")
+                prompt = wf["5"].get("inputs", {}).get("prompt", "") or wf["5"].get("inputs", {}).get("value", "") or wf["5"].get("inputs", {}).get("text", "")
                 if "12" in wf: 
                     seed = wf["12"].get("inputs", {}).get("noise_seed")
                 elif "8" in wf: 

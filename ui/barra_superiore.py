@@ -60,7 +60,7 @@ def aggiorna_stato_comfyui():
     Funzione di polling temporizzato per l'aggiornamento dello stato di ComfyUI e il lock globale dei comandi.
     Restituisce esattamente 12 valori allineati con i componenti mappati nel timer di main.py.
     """
-    is_attiva = (comfyui_manager.generazione_attiva or comfyui_manager.batch_attivo)
+    is_attiva = comfyui_manager.is_busy()
     comfyui_online = comfyui_manager.is_comfyui_running()
     
     s_attiva = sessione.carica_ultima_sessione()

@@ -63,6 +63,15 @@ def gestisci_cambio_modello_video(modello_selezionato):
     l2_val = workflow_registry.normalizza_lora_per_scelte(l2_val, scelte_lora)
     l3_val = workflow_registry.normalizza_lora_per_scelte(l3_val, scelte_lora)
 
+    get_caps = getattr(workflow_registry, "ottieni_capabilities_video", None)
+    video_caps = get_caps(modello_selezionato) if callable(get_caps) else {}
+    supports_t2v = video_caps.get("text_to_video", True)
+    supports_lora = video_caps.get("custom_lora", True)
+    if not supports_t2v and s_attiva.get("solo_testo_video_attivo", False):
+        sessione.salva_sessione({"solo_testo_video_attivo": False})
+
+    solo_testo_update = gr.update(interactive=True) if supports_t2v else gr.update(value=False, interactive=False)
+
     return (
         gr.update(visible=not is_minimax),  
         gr.update(visible=not is_minimax),  
@@ -74,19 +83,36 @@ def gestisci_cambio_modello_video(modello_selezionato):
         gr.update(value=float(l1_str)),
         gr.update(value=float(l2_str)),
         gr.update(value=float(l3_str)),
-        gr.update(choices=["24"] if is_minimax else ["16", "24", "30", "60"], value="24", interactive=not is_minimax)
+        gr.update(choices=["24"] if is_minimax else ["16", "24", "30", "60"], value="24", interactive=not is_minimax),
+        gr.update(visible=supports_lora),
+        solo_testo_update
     )
 
 
 def seleziona_turbo_profile(profile):
-    scheduler = "beta"
+    scheduler = "simple"
     if profile == "Attuale / Current":
         import json
-        with open(workflow_registry.risolvi_percorso_json_video("MiniMax H3"), encoding="utf-8") as stream:
-            inputs = json.load(stream)["332"]["inputs"]
-        steps, scheduler = int(inputs["steps"]), str(inputs["scheduler"])
+        from core.workflow_profiles import load_minimax_profile
+        wf_path = workflow_registry.risolvi_percorso_json_video("MiniMax H3")
+        with open(wf_path, encoding="utf-8-sig") as stream:
+            wf = json.load(stream)
+        prof = load_minimax_profile(wf_path, wf)
+        nodes = prof["resolved_nodes"]
+        if prof.get("adapter") == "minimax_solsage_2stage":
+            steps = int(wf[nodes["steps"]]["inputs"]["value"])
+            scheduler = str(wf[nodes["sampler"]]["inputs"]["scheduler"])
+        else:
+            inputs = wf[nodes["sampler"]]["inputs"]
+            steps, scheduler = int(inputs["steps"]), str(inputs["scheduler"])
     else:
-        steps = {"V4 - 6 steps": 6, "V4 - 8 steps": 8}[profile]
+        presets = {
+            "Sulphur3 7+3 (10 steps)": (10, "simple"),
+            "Sulphur3 Fast 5+3 (8 steps)": (8, "simple"),
+            "Sulphur3 Extra 8+4 (12 steps)": (12, "simple"),
+            "SolSage 15+5 (20 steps)": (20, "simple"),
+        }
+        steps, scheduler = presets.get(profile, (10, "simple"))
     sessione.salva_sessione({"minimax_turbo_profile": profile,
         "video_steps_minimax": steps, "video_scheduler_minimax": scheduler, "video_denoise_minimax": 1.0})
     return gr.update(value=steps), gr.update(value=scheduler), gr.update(value=1.0)
@@ -676,7 +702,9 @@ def collega_generazione(t1, t2, t3, t5, num_lora_vid, stato_generazione, stato_s
             t3["lora_vid1_str"],
             t3["lora_vid2_str"],
             t3["lora_vid3_str"],
-            t3["video_fps"]
+            t3["video_fps"],
+            t3["accordion_lora_vid"],
+            t3["solo_testo_video"]
         ]
     )
     t3["dropdown_sugg_director"].change(

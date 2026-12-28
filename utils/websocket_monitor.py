@@ -67,7 +67,7 @@ def stream_webhook_events(prompt_id, ws_url, wf, timeout=600.0):
             log.registra(f"[WebSocket] Initial connection failed ({e_init}), attempting immediate recovery...", "WARNING")
 
         while True:
-            if not comfyui_manager.generazione_attiva and not comfyui_manager.batch_attivo:
+            if not comfyui_manager.is_busy():
                 log.registra("[WebSocket] Manager interruption detected. Closing socket.")
                 break
 
@@ -188,12 +188,11 @@ def stream_webhook_events(prompt_id, ws_url, wf, timeout=600.0):
 
                 elif msg_type == 'execution_interrupted':
                     log.registra("[WebSocket] Received 'execution_interrupted' event from ComfyUI.")
-                    if getattr(comfyui_manager, "skip_richiesto", False):
-                        comfyui_manager.skip_richiesto = False
+                    if comfyui_manager.consume_skip():
                         yield ('skip', None)
                     elif not has_started:
                         yield ('stale_interrupt', None)
-                    elif comfyui_manager.generazione_attiva or comfyui_manager.batch_attivo:
+                    elif comfyui_manager.is_busy():
                         yield ('skip', None)
                     else:
                         break
@@ -223,7 +222,7 @@ def recupera_file_generato(prompt_id, output_dir=None, extensions=None):
     
     for tentativo in range(15):
         from services import comfyui_manager
-        if not comfyui_manager.generazione_attiva and not comfyui_manager.batch_attivo:
+        if not comfyui_manager.is_busy():
             log.registra("[History API] Polling annullato per avvenuta interruzione manuale dei processi.")
             return None
 

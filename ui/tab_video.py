@@ -266,14 +266,19 @@ def crea_tab_video(
                         elem_id="accordion-player-flat"
                     ) as monitor_player_header:
 
+                        video_caps_init = workflow_registry.ottieni_capabilities_video(s.get("modello_video_attivo", "LTX-Video 2.5"))
+                        supports_t2v_init = video_caps_init.get("text_to_video", True)
+                        solo_testo_init = bool(s.get("solo_testo_video_attivo", False)) and supports_t2v_init
+
                         with gr.Row():
                             solo_testo_video = gr.Checkbox(
                                 label=d.get("solo_testo_video_label", "Text only / T2V (No Image)"),
-                                value=s.get("solo_testo_video_attivo", False),
+                                value=solo_testo_init,
+                                interactive=supports_t2v_init,
                                 scale=1
                             )
                             spia_modalita_video = gr.HTML(
-                                value=media_utils.calcola_stato_spia_video(s, None, s.get("solo_testo_video_attivo", False)),
+                                value=media_utils.calcola_stato_spia_video(s, None, solo_testo_init),
                                 elem_id="spia-modalita-video"
                             )
 
@@ -283,7 +288,7 @@ def crea_tab_video(
 
                         with gr.Column(elem_id="video-media"):
                             with gr.Row(
-                                visible=not s.get("solo_testo_video_attivo", False),
+                                visible=not solo_testo_init,
                                 elem_id="video-reference-frames"
                             ) as colonna_immagine_sorgente:
                                 immagine_sorgente_i2v = gr.Image(
@@ -418,11 +423,11 @@ def crea_tab_video(
                                     label=d.get("video_compression_label", "Compression")
                                 )
 
-                            # CONTROLLI SPECIFICI MINIMAX H3 SINGULARITY (DUAL-CLOCK T8)
+                            # CONTROLLI SPECIFICI MINIMAX H3
                             with gr.Row(visible=is_minimax) as row_params_minimax_1:
                                 video_steps_vid = gr.Slider(
-                                    minimum=1, maximum=20,
-                                    value=s.get("video_steps_minimax", 8),
+                                    minimum=2, maximum=30,
+                                    value=s.get("video_steps_minimax", 10),
                                     step=1,
                                     label=d.get("steps_label", "Steps")
                                 )
@@ -436,14 +441,26 @@ def crea_tab_video(
                                 minimax_reference_note = gr.Markdown(d.get("minimax_reference_note", ""))
                                 with gr.Row():
                                     turbo_profile = gr.Dropdown(
-                                        choices=["Attuale / Current", "V4 - 6 steps", "V4 - 8 steps"],
-                                        value=s.get("minimax_turbo_profile", "V4 - 8 steps"),
+                                        choices=[
+                                            "Attuale / Current",
+                                            "Sulphur3 7+3 (10 steps)",
+                                            "Sulphur3 Fast 5+3 (8 steps)",
+                                            "Sulphur3 Extra 8+4 (12 steps)",
+                                            "SolSage 15+5 (20 steps)",
+                                        ],
+                                        value=s.get("minimax_turbo_profile", "Attuale / Current") if s.get("minimax_turbo_profile") in (
+                                            "Attuale / Current",
+                                            "Sulphur3 7+3 (10 steps)",
+                                            "Sulphur3 Fast 5+3 (8 steps)",
+                                            "Sulphur3 Extra 8+4 (12 steps)",
+                                            "SolSage 15+5 (20 steps)",
+                                        ) else "Attuale / Current",
                                         label=d.get("minimax_turbo_label", "Turbo Profile"),
                                         info=d.get("minimax_turbo_info", "Sampling Profile")
                                     )
                                     video_scheduler_vid = gr.Dropdown(
-                                        choices=["beta", "simple", "normal", "sgm_uniform", "karras", "exponential", "native_flow", "beta57"],
-                                        value=s.get("video_scheduler_minimax", "beta"),
+                                        choices=["simple", "beta", "normal", "sgm_uniform", "karras", "exponential", "native_flow", "beta57"],
+                                        value=s.get("video_scheduler_minimax", "simple"),
                                         label=d.get("scheduler_label", "Scheduler")
                                     )
 
@@ -462,7 +479,8 @@ def crea_tab_video(
 
                     with persistent_accordion('accordion_lora_vid', s, 
                         d.get("gestione_lora_video_label", "🎛️ Video LoRA Management"),
-                        open=False
+                        open=False,
+                        visible=video_caps_init.get("custom_lora", True)
                     ) as accordion_lora_vid:
                         with gr.Column(min_width=0, elem_classes=["studio-lora-stack"]):
                             scelte_lora_vid_init = workflow_registry.ottieni_lora_disponibili_video(default_vid_gen_model)

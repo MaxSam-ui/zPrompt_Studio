@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "adapter": "ideogram46_edit",
+  "description": "Ideogram 4.6 Image Edit workflow with Magic Prompt Vision, ReferenceLatent (1-3 images) and Snapback.",
+  "capabilities": {
+    "text_to_image": false,
+    "image_to_image": false,
+    "edit": true,
+    "text_to_video": false,
+    "image_to_video": false,
+    "first_last_frames": false,
+    "middle_image": false,
+    "custom_lora": true
+  },
+  "nodes": {
+    "model": {
+      "id": "1",
+      "slot": "1",
+      "class_type": "UNETLoader",
+      "required_inputs": [
+        "unet_name",
+        "weight_dtype"
+      ]
+    },
+    "text_encoder": {
+      "id": "2",
+      "slot": "2",
+      "class_type": "CLIPLoader",
+      "required_inputs": [
+        "clip_name",
+        "type",
+        "device"
+      ]
+    },
+    "vae": {
+      "id": "3",
+      "slot": "3",
+      "class_type": "VAELoader",
+      "required_inputs": [
+        "vae_name"
+      ]
+    },
+    "magic_lora": {
+      "id": "4",
+      "slot": "4",
+      "class_type": "LoraLoader",
+      "required_inputs": [
+        "lora_name",
+        "strength_model",
+        "strength_clip",
+        "model",
+        "clip"
+      ]
+    },
+    "prompt": {
+      "id": "5",
+      "slot": "5",
+      "class_type": "Ideogram46MagicPrompt",
+      "required_inputs": [
+        "prompt",
+        "seed",
+        "clip",
+        "images.image1"
+      ]
+    },
+    "encode": {
+      "id": "6",
+      "slot": "6",
+      "class_type": "CLIPTextEncode",
+      "required_inputs": [
+        "text",
+        "clip"
+      ]
+    },
+    "latent": {
+      "id": "7",
+      "slot": "7",
+      "class_type": "EmptyFlux2LatentImage",
+      "required_inputs": [
+        "width",
+        "height",
+        "batch_size"
+      ]
+    },
+    "guider": {
+      "id": "8",
+      "slot": "8",
+      "class_type": "BasicGuider",
+      "required_inputs": [
+        "model",
+        "conditioning"
+      ]
+    },
+    "output": {
+      "id": "9",
+      "slot": "9",
+      "class_type": "SaveImage",
+      "required_inputs": [
+        "filename_prefix",
+        "images"
+      ]
+    },
+    "scheduler": {
+      "id": "10",
+      "slot": "10",
+      "class_type": "Ideogram4Scheduler",
+      "required_inputs": [
+        "steps",
+        "width",
+        "height",
+        "mu",
+        "std",
+        "alpha"
+      ]
+    },
+    "sampler_select": {
+      "id": "11",
+      "slot": "11",
+      "class_type": "KSamplerSelect",
+      "required_inputs": [
+        "sampler_name"
+      ]
+    },
+    "noise": {
+      "id": "12",
+      "slot": "12",
+      "class_type": "RandomNoise",
+      "required_inputs": [
+        "noise_seed"
+      ]
+    },
+    "decode": {
+      "id": "13",
+      "slot": "13",
+      "class_type": "VAEDecode",
+      "required_inputs": [
+        "samples",
+        "vae"
+      ]
+    },
+    "sampling": {
+      "id": "14",
+      "slot": "14",
+      "class_type": "SamplerCustomAdvanced",
+      "required_inputs": [
+        "noise",
+        "guider",
+        "sampler",
+        "sigmas",
+        "latent_image"
+      ]
+    },
+    "image": {
+      "id": "15",
+      "slot": "15",
+      "class_type": "LoadImage",
+      "required_inputs": [
+        "image"
+      ]
+    },
+    "ref_encode": {
+      "id": "16",
+      "slot": "16",
+      "class_type": "VAEEncode",
+      "required_inputs": [
+        "pixels",
+        "vae"
+      ]
+    },
+    "ref_latent": {
+      "id": "17",
+      "slot": "17",
+      "class_type": "ReferenceLatent",
+      "required_inputs": [
+        "conditioning",
+        "latent"
+      ]
+    },
+    "snapback": {
+      "id": "18",
+      "slot": "18",
+      "class_type": "Ideogram46Snapback",
+      "required_inputs": [
+        "image",
+        "reference"
+      ]
+    }
+  }
+}

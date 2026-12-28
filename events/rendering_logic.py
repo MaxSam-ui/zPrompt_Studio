@@ -132,8 +132,7 @@ def storyboard_pronto_per_taglio(gen_mode, stato_gen):
 
 
 def avvia_blocco_generazione_immagine():
-    comfyui_manager.generazione_attiva = True
-    comfyui_manager.vlm_interrotto = False
+    comfyui_manager.start_generation()
     return (
         gr.update(interactive=False),  
         gr.update(interactive=False),  
@@ -157,8 +156,7 @@ def gestisci_skip_immagine_sicura():
 def avvia_affinamento_adattivo(prompt_corrente, istruzioni, modello, gen_mode, sequenza_num_scatti=5, sugg_sequenza="-"):
     from utils.prompt_templates import scene_contract, system_template
     from utils.vlm_status import VLMStatus
-    comfyui_manager.vlm_interrotto = False
-    comfyui_manager.generazione_attiva = True
+    comfyui_manager.start_generation()
     dl = _ottieni_dizionario_lingua_corrente()
     mode = str(gen_mode).lower()
     is_sequence = "sequenza" in mode or "sequence" in mode
@@ -189,7 +187,17 @@ def avvia_affinamento_adattivo(prompt_corrente, istruzioni, modello, gen_mode, s
             return
         if is_edit:
             system = system_template("Edit_Prompt.txt") + "\n" + scene_contract()
-            user = f"EXISTING EDIT REQUEST:\n{original}\n\nLATEST USER CHANGES:\n{changes}"
+            s_edit = sessione.carica_ultima_sessione()
+            edit_imgs = [p for p in (s_edit.get("edit_selected_images") or []) if p and os.path.isfile(p)][:3]
+            num_edit_imgs = max(1, len(edit_imgs))
+            slot_ctx = (
+                "SELECTED IMAGES: 1 (<Picture 1> is the base image to edit)."
+                if num_edit_imgs == 1 else
+                "SELECTED IMAGES: 2 (<Picture 1> is the base image to edit; <Picture 2> is the second reference image)."
+                if num_edit_imgs == 2 else
+                "SELECTED IMAGES: 3 (<Picture 1> is the base image to edit; <Picture 2> is the second reference image; <Picture 3> is the third reference image)."
+            )
+            user = f"{slot_ctx}\n\nEXISTING EDIT REQUEST:\n{original}\n\nLATEST USER CHANGES:\n{changes}"
             stream = local_vlm.genera_prompt_immagine(None, system, user, modello)
         else:
             system = system_template("Image_Refine_System.txt") + "\n" + scene_contract()
@@ -213,8 +221,14 @@ def avvia_affinamento_adattivo(prompt_corrente, istruzioni, modello, gen_mode, s
         if not result.strip():
             yield row(original, changes, dl["analysis_empty_result"])
             return
-        sessione.salva_sessione({"prompt_to_send_img": result.strip()})
-        yield row(result.strip(), result.strip() if is_edit else changes, dl["edit_success" if is_edit else "refine_success"])
+        final_res = result.strip()
+        if is_edit:
+            from generators.workflow import normalizza_riferimenti_minimax_edit
+            final_res = normalizza_riferimenti_minimax_edit(final_res, num_images=num_edit_imgs)
+            sessione.salva_sessione({"krea2_edit_instruction": final_res})
+        else:
+            sessione.salva_sessione({"prompt_to_send_img": final_res})
+        yield row(final_res, final_res if is_edit else changes, dl["edit_success" if is_edit else "refine_success"])
     except Exception as error:
         log.registra(f"Prompt refinement: {error}", "ERROR")
         yield row(original, changes, "❌ " + str(error))
@@ -241,13 +255,14 @@ def avvia_generazione_immagine_con_normalizzazione(
     sequenza_num_scatti=5,
     sugg_sequenza="-",
     refine_instructions="",
-    krea2_edit_height=1280,
+    krea2_edit_height="4 MP",
     krea2_edit_lora_strength=0.75
 ):
     mode_str = str(generation_mode).lower()
     is_edit_mode = "edit" in mode_str or "modifica" in mode_str
     
     if is_edit_mode:
+        modello_immagine_attivo = "MiniMax H3 Image"
         prompt_effettivo = refine_instructions.strip() if (refine_instructions and refine_instructions.strip()) else prompt
         sessione.salva_sessione({
             "krea2_edit_instruction": prompt_effettivo,

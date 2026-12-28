@@ -12,7 +12,7 @@
     "VLM_CACHE_DIR": "models_cache",
     "SESSION_FILE": "data/session.json",
     "STUDIO_OUTPUT_DIR": "output",
-    "LORA_FLUX2_DIR": "{COMFYUI_DIR}/ComfyUI/models/loras/Flux-2",
+    "LORA_IDEOGRAM_DIR": "{COMFYUI_DIR}/ComfyUI/models/loras/Ideogram",
     "LORA_KREA2_DIR": "{COMFYUI_DIR}/ComfyUI/models/loras/Krea-2",
     "LORA_LTX_DIR": "{COMFYUI_DIR}/ComfyUI/models/loras/LTX-2.5",
     "LORA_MINIMAX_DIR": "{COMFYUI_DIR}/ComfyUI/models/loras/MiniMax",
@@ -46,9 +46,7 @@
         "🦅 [Angle] Bird's Eye View",
         "🦅 [Angle] Aerial Drone Shot",
         "👁️ [POV] Point-of-View (POV) Shot",
-        "👥 [Perspective] Over-the-Shoulder Shot",
-        "📺 [Format] Cinematic 16:9 Widescreen",
-        "📱 [Format] Cinematic 9:16 Portrait"
+        "👥 [Perspective] Over-the-Shoulder Shot"
     ],
     "CAMERA_MOTIONS": [
         "⏹️ [Static] Static (No Zoom)",

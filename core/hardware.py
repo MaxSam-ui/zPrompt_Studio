@@ -167,7 +167,7 @@ def libera_risorse_sistema():
     from services import vlm_loader, comfyui_manager
     
     # 1. Interrompe eventuali generazioni VLM in corso
-    comfyui_manager.vlm_interrotto = True
+    comfyui_manager.execution_state.request_vlm_interrupt()
     
     # 2. Scaricamento forzato e profondo del solo VLM (rimozione hook accelerate + buffer CPU)
     try:
@@ -199,9 +199,7 @@ def hard_reset_sistema():
     from services import vlm_loader
     
     # 1. Flag di stop immediato
-    comfyui_manager.generazione_attiva = False
-    comfyui_manager.batch_attivo = False
-    comfyui_manager.vlm_interrotto = True
+    comfyui_manager.execution_state.request_stop()
     
     # 2. Interruzione di ComfyUI e pulizia della coda
     try:

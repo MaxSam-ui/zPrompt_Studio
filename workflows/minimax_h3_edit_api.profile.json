@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "adapter": "minimax_h3_edit",
+  "description": "MiniMax H3 Image Edit workflow (SageAttention + 6-step Anti-Grain Sigma Schedule) from Auto_Scene.",
+  "capabilities": {
+    "text_to_image": false,
+    "image_to_image": false,
+    "edit": true,
+    "text_to_video": false,
+    "image_to_video": false,
+    "first_last_frames": false,
+    "middle_image": false,
+    "custom_lora": true
+  },
+  "nodes": {
+    "model": {
+      "id": "1",
+      "slot": "1",
+      "class_type": "UNETLoader",
+      "required_inputs": [
+        "unet_name",
+        "weight_dtype"
+      ]
+    },
+    "sage_attention": {
+      "id": "2",
+      "slot": "2",
+      "class_type": "PathchSageAttentionKJ",
+      "required_inputs": [
+        "model",
+        "sage_attention",
+        "allow_compile"
+      ]
+    },
+    "text_encoder": {
+      "id": "3",
+      "slot": "3",
+      "class_type": "CLIPLoader",
+      "required_inputs": [
+        "clip_name",
+        "type",
+        "device"
+      ]
+    },
+    "vae": {
+      "id": "4",
+      "slot": "4",
+      "class_type": "VAELoader",
+      "required_inputs": [
+        "vae_name"
+      ]
+    },
+    "image": {
+      "id": "5",
+      "slot": "5",
+      "class_type": "LoadImage",
+      "required_inputs": [
+        "image"
+      ]
+    },
+    "prompt": {
+      "id": "6",
+      "slot": "6",
+      "class_type": "MiniMaxH3ImageConditioning",
+      "required_inputs": [
+        "clip",
+        "vae",
+        "prompt",
+        "width",
+        "height",
+        "images.image_0"
+      ]
+    },
+    "noise": {
+      "id": "7",
+      "slot": "7",
+      "class_type": "RandomNoise",
+      "required_inputs": [
+        "noise_seed"
+      ]
+    },
+    "guider": {
+      "id": "8",
+      "slot": "8",
+      "class_type": "BasicGuider",
+      "required_inputs": [
+        "model",
+        "conditioning"
+      ]
+    },
+    "sampler_select": {
+      "id": "9",
+      "slot": "9",
+      "class_type": "KSamplerSelect",
+      "required_inputs": [
+        "sampler_name"
+      ]
+    },
+    "scheduler": {
+      "id": "10",
+      "slot": "10",
+      "class_type": "BasicScheduler",
+      "required_inputs": [
+        "scheduler",
+        "steps",
+        "denoise",
+        "model"
+      ]
+    },
+    "sampling": {
+      "id": "11",
+      "slot": "11",
+      "class_type": "SamplerCustomAdvanced",
+      "required_inputs": [
+        "noise",
+        "guider",
+        "sampler",
+        "sigmas",
+        "latent_image"
+      ]
+    },
+    "decode": {
+      "id": "12",
+      "slot": "12",
+      "class_type": "VAEDecode",
+      "required_inputs": [
+        "samples",
+        "vae"
+      ]
+    },
+    "output": {
+      "id": "13",
+      "slot": "13",
+      "class_type": "SaveImage",
+      "required_inputs": [
+        "filename_prefix",
+        "images"
+      ]
+    }
+  }
+}

@@ -4,7 +4,8 @@ from threading import Event, Thread
 from time import monotonic
 
 
-def stream_generation(generate, kwargs, streamer, should_stop, timeout=None):
+def stream_generation(generate, kwargs, streamer, should_stop, timeout=None,
+                      timeout_message='The language model stopped responding.'):
     """The streamer must have a short queue timeout; timeout limits idle time."""
     cancelled = Event()
     errors = []
@@ -30,7 +31,7 @@ def stream_generation(generate, kwargs, streamer, should_stop, timeout=None):
                 chunk = next(streamer)
             except Empty:
                 if timeout is not None and monotonic() - last_output >= timeout:
-                    raise TimeoutError('The language model stopped responding while creating the video prompt.')
+                    raise TimeoutError(timeout_message)
                 continue
             except StopIteration:
                 if errors:

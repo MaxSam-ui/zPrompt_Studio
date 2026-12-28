@@ -72,7 +72,7 @@ def genera_video_con_monitor_passo_comfy(
     v_fps, v_rapporto, v_risoluzione, v_cfg, v_strength, v_compression, v_seed_mode,
     solo_testo_video, clip_generate_temporanee, file_temporanei_input_da_pulire,
     ws_url, client_id, dl, is_it, state_ref, m_video_attivo="LTX-Video 2.5",
-    v_steps_vid=4, v_denoise_vid=1.0, v_scheduler_vid="simple"
+    v_steps_vid=20, v_denoise_vid=1.0, v_scheduler_vid="simple"
 ):
     comfy_input_dir = os.path.abspath(os.path.join(config.COMFYUI_DIR, "ComfyUI", "input"))
 
@@ -178,7 +178,7 @@ def genera_video_con_monitor(
     seed_immagine_base=None, stato_gen=None, audio_descrizione="",
     immagine_sorgente_i2v=None, solo_testo_video=False, video_copies=1,
     m_video_attivo="LTX-Video 2.5",
-    v_steps_vid=4, v_denoise_vid=1.0, v_scheduler_vid="simple"
+    v_steps_vid=20, v_denoise_vid=1.0, v_scheduler_vid="simple"
 ):
     p_video = sanitizza_prompt_video(p_video)
 

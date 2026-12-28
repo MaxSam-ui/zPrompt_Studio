@@ -256,8 +256,7 @@ def genera_solo_griglia_storyboard(
     flux_grid_prompt = None
     ltx_timeline = None
 
-    comfyui_manager.generazione_attiva = True
-    comfyui_manager.vlm_interrotto = False
+    comfyui_manager.start_generation()
 
     try:
         target_w = int(w) if w else 1024
@@ -338,8 +337,7 @@ def genera_solo_griglia_storyboard(
             sessione.salva_sessione({"prompt_to_send_img": flux_grid_prompt, "storyboard_compiled_context": {"prompt": flux_grid_prompt, "preset": sugg_storyboard, "panels": num_pannelli_int}})
 
         prepara_vlm_per_generazione()
-        comfyui_manager.generazione_attiva = True
-        comfyui_manager.vlm_interrotto = False
+        comfyui_manager.start_generation()
 
         composition = {2: "diptych", 3: "triptych", 4: "four-panel strip"}[num_pannelli_int]
         # Photographic composition terms are less likely to evoke the model's
@@ -361,8 +359,8 @@ def genera_solo_griglia_storyboard(
 
         file_wf = workflow_registry.risolvi_percorso_json_immagine(modello_immagine_attivo)
 
-        if modello_immagine_attivo == "Flux.2 Klein":
-            wf = workflow.prepara_workflow_flux2(
+        if modello_immagine_attivo == "Ideogram 4.6":
+            wf = workflow.prepara_workflow_ideogram46(
                 file_wf, prompt_griglia_effettivo,
                 l1_n, l1_s, l2_n, l2_s, l3_n, l3_s,
                 w_grid, h_grid, 1,
@@ -505,8 +503,7 @@ def taglia_e_processa_storyboard(
         yield msg_no_grid, gr.update(), gr.update(), gr.update()
         return
 
-    comfyui_manager.generazione_attiva = True
-    comfyui_manager.vlm_interrotto = False
+    comfyui_manager.start_generation()
 
     num_pannelli_int = _parse_num_pannelli(storyboard_pannelli)
     flux_grid_prompt = stato_gen.get("ultimo_sceneggiato_prompt") or s_curr.get("prompt_to_send_img", "")
@@ -549,8 +546,8 @@ def taglia_e_processa_storyboard(
                 prompt_pannello_specifico = estrai_prompt_pannello_robusto(flux_grid_prompt, idx, stile_preset=stile_preset)
                 file_wf_ref = workflow_registry.risolvi_percorso_json_immagine(modello_immagine_attivo)
 
-                if modello_immagine_attivo == "Flux.2 Klein":
-                    wf_ref = workflow.prepara_workflow_img2img_flux2(
+                if modello_immagine_attivo == "Ideogram 4.6":
+                    wf_ref = workflow.prepara_workflow_img2img_ideogram46(
                         file_wf_ref, nome_immagine_pannello, prompt_pannello_specifico,
                         steps=steps, sampler_name=sampler_name, scheduler=scheduler,
                         denoise=refine_denoise, seed=seed_pulito,

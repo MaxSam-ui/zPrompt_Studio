@@ -115,7 +115,7 @@ def crea_tab_batch(
 
                 with gr.Row():
                     dropdown_image_model_batch = gr.Dropdown(
-                        choices=["Z-Image Turbo", "Flux.2 Klein", "Krea-2 Turbo"],
+                        choices=["Z-Image Turbo", "Ideogram 4.6", "Krea-2 Turbo"],
                         value=modello_attuale_batch,
                         label=d.get("modello_immagine_label", "🎨 Image Model"),
                         allow_custom_value=False,

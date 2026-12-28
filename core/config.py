@@ -16,7 +16,7 @@ DEFAULT_SETTINGS = {
     "VLM_CACHE_DIR": "models_cache",
     "SESSION_FILE": "data/session.json",
     "LORA_ZIMAGE_DIR": "{COMFYUI_DIR}/ComfyUI/models/loras/Z-Image",
-    "LORA_FLUX2_DIR": "{COMFYUI_DIR}\\ComfyUI\\models\\loras\\Flux-2",
+    "LORA_IDEOGRAM_DIR": "{COMFYUI_DIR}\\ComfyUI\\models\\loras\\Ideogram",
     "LORA_KREA2_DIR": "{COMFYUI_DIR}\\ComfyUI\\models\\loras\\Krea-2",
     "LORA_LTX_DIR": "{COMFYUI_DIR}\\ComfyUI\\models\\loras\\LTX-2.5",
     "LORA_MINIMAX_DIR": "{COMFYUI_DIR}\\ComfyUI\\models\\loras\\MiniMax",
@@ -56,9 +56,7 @@ DEFAULT_SETTINGS = {
         "🦅 [Angle] Bird's Eye View",
         "🦅 [Angle] Aerial Drone Shot",
         "👁️ [POV] Point-of-View (POV) Shot",
-        "👥 [Perspective] Over-the-Shoulder Shot",
-        "📺 [Format] Cinematic 16:9 Widescreen",
-        "📱 [Format] Cinematic 9:16 Portrait"
+        "👥 [Perspective] Over-the-Shoulder Shot"
     ],
     "CAMERA_MOTIONS": [
         "⏹️ [Static] Static (No Zoom)",
@@ -166,8 +164,8 @@ def ottieni_lora_zimage_dirs():
     return list(dict.fromkeys(paths))
 
 
-def ottieni_lora_flux2_dir():
-    return _lora_dir("LORA_FLUX2_DIR", "Flux-2")
+def ottieni_lora_ideogram_dir():
+    return _lora_dir("LORA_IDEOGRAM_DIR", "Ideogram")
 
 
 def ottieni_lora_krea2_dir():
@@ -209,7 +207,9 @@ WF_ZIMAGE_FILE  = _rendi_percorso_assoluto("workflows/z_image_turbo_api.json")
 WF_LTX_FILE     = _rendi_percorso_assoluto("workflows/ltx2.5_api.json")
 WF_MINIMAX_FILE = _rendi_percorso_assoluto("workflows/minimax_h3_api.json")
 WF_KREA2_FILE   = _rendi_percorso_assoluto("workflows/krea2_turbo_api.json")
-WF_KREA2_EDIT_FILE = _rendi_percorso_assoluto("workflows/krea2_turbo_edit_api.json")
+WF_MINIMAX_EDIT_FILE = _rendi_percorso_assoluto("workflows/minimax_h3_edit_api.json")
+WF_IDEOGRAM46_FILE = _rendi_percorso_assoluto("workflows/ideogram_4.6_api.json")
+WF_IDEOGRAM46_EDIT_FILE = _rendi_percorso_assoluto("workflows/ideogram_4.6_edit_api.json")
 
 TIMEOUT_IMMAGINI = int(_config.get("IMAGE_TIMEOUT", 360))
 TIMEOUT_TESTO = int(_config.get("TEXT_TIMEOUT", 180))
@@ -310,6 +310,12 @@ def inizializza_prompt_sistema():
         log.registra(f"⚠️ WARNING: Missing workflow file '{WF_MINIMAX_FILE}'!", "ERROR")
     if not os.path.exists(WF_KREA2_FILE):
         log.registra(f"⚠️ WARNING: Missing workflow file '{WF_KREA2_FILE}'!", "ERROR")
+    if not os.path.exists(WF_MINIMAX_EDIT_FILE):
+        log.registra(f"⚠️ WARNING: Missing workflow file '{WF_MINIMAX_EDIT_FILE}'!", "ERROR")
+    if not os.path.exists(WF_IDEOGRAM46_FILE):
+        log.registra(f"⚠️ WARNING: Missing workflow file '{WF_IDEOGRAM46_FILE}'!", "ERROR")
+    if not os.path.exists(WF_IDEOGRAM46_EDIT_FILE):
+        log.registra(f"⚠️ WARNING: Missing workflow file '{WF_IDEOGRAM46_EDIT_FILE}'!", "ERROR")
 
     try:
         from core.suggestions import inizializza_suggerimenti

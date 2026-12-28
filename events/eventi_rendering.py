@@ -513,8 +513,7 @@ def collega_rendering(t1, t2, t3, t5, num_lora_img, stato_generazione):
 
     def aggiorna_controlli_edit_specifici(model, mode):
         is_edit = "edit" in str(mode).lower() or "modifica" in str(mode).lower()
-        visible = is_edit and model != "Qwen Image 2.1"
-        return (*[gr.update(visible=visible) for _ in range(3)], gr.update(visible=not is_edit or model == "Qwen Image 2.1"))
+        return (gr.update(visible=is_edit), gr.update(visible=False), gr.update(visible=False), gr.update(visible=True))
 
     t2["dropdown_image_model"].change(
         fn=aggiorna_controlli_edit_specifici,
@@ -603,6 +602,11 @@ def collega_rendering(t1, t2, t3, t5, num_lora_img, stato_generazione):
         fn=sincronizza_prompt_da_analisi,
         inputs=[t2["generation_mode"], t1["output_prompt_img"], t2["prompt_to_send_img"]],
         outputs=[t2["prompt_to_send_img"]]
+    ).then(
+        fn=lambda st: ({**st, "edit_selected_images": []} if isinstance(st, dict) else st),
+        inputs=[stato_generazione],
+        outputs=[stato_generazione],
+        show_progress="hidden"
     ).then(
         fn=reset_bordi_rendering_default, 
         inputs=None, 

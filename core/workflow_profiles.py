@@ -9,9 +9,13 @@ import copy
 from pathlib import Path
 
 
+MINIMAX_ADAPTERS = {'minimax_dual_clock', 'minimax_solsage_2stage'}
 MINIMAX_ROLES = {
     'prompt', 'conditioning', 'sampler', 'seed', 'duration', 'output',
     'guider', 'lora_source', 'lora_target', 'first_image',
+}
+MINIMAX_SOLSAGE_ROLES = MINIMAX_ROLES | {
+    'steps', 'split_sigmas', 'guider_stage2', 'upscaler', 'concat_stage2',
 }
 REQUIRED_INPUTS = {
     'prompt': {'text'}, 'conditioning': {'prompt', 'clip', 'vae', 'width', 'height', 'length'},
@@ -19,7 +23,21 @@ REQUIRED_INPUTS = {
     'duration': {'value'}, 'output': {'frame_rate', 'images'},
     'guider': {'conditioning'}, 'lora_target': {'model'}, 'first_image': {'image'},
 }
-GENERATED_ROLES = ('last_image', 'middle_image', 'middle_guide', 'lora_1', 'lora_2', 'lora_3')
+REQUIRED_INPUTS_SOLSAGE = {
+    'prompt': {'value'}, 'conditioning': {'prompt', 'clip', 'vae', 'width', 'height', 'length'},
+    'sampler': {'steps', 'scheduler'}, 'steps': {'value'}, 'split_sigmas': {'sigmas', 'step'},
+    'seed': {'noise_seed'}, 'duration': {'value'}, 'output': {'frame_rate', 'images'},
+    'video_combine': {'fps', 'images'}, 'guider': {'conditioning'}, 'guider_stage2': {'conditioning'},
+    'upscaler': {'latent', 'mode.scale'}, 'concat_stage2': {'video_latent', 'audio_latent'},
+    'lora_target': {'model'}, 'first_image': {'image'},
+}
+GENERATED_ROLES = (
+    'last_image', 'middle_image',
+    'first_guide', 'first_guide_stage2',
+    'middle_guide', 'middle_guide_stage2',
+    'last_guide', 'last_guide_stage2',
+    'lora_1', 'lora_2', 'lora_3',
+)
 
 
 def profile_path(workflow_path):
@@ -47,8 +65,11 @@ def load_minimax_profile(workflow_path, workflow):
         profile = json.loads(selected.read_text(encoding='utf-8-sig'))
     except (OSError, ValueError) as exc:
         raise ValueError(f'Cannot read workflow profile {selected}. Supply a matching .profile.json file.') from exc
-    if not isinstance(profile, dict) or profile.get('schema_version') != 1 or profile.get('adapter') != 'minimax_dual_clock':
+    if not isinstance(profile, dict) or profile.get('schema_version') != 1 or profile.get('adapter') not in MINIMAX_ADAPTERS:
         raise ValueError(f'Unsupported workflow profile: {selected}')
+    adapter = profile['adapter']
+    expected_roles = MINIMAX_SOLSAGE_ROLES if adapter == 'minimax_solsage_2stage' else MINIMAX_ROLES
+    required_inputs = REQUIRED_INPUTS_SOLSAGE if adapter == 'minimax_solsage_2stage' else REQUIRED_INPUTS
     mode = profile.get('image_mode')
     if mode not in ('native_keyframes', 'references'):
         raise ValueError('Profile image_mode must be native_keyframes or references.')
@@ -61,8 +82,15 @@ def load_minimax_profile(workflow_path, workflow):
     if not caps['first_last_frames' if mode == 'native_keyframes' else 'reference_images']:
         raise ValueError('Profile image_mode conflicts with its declared capabilities.')
     bindings = profile.get('nodes', {})
-    if not isinstance(bindings, dict) or set(bindings) != MINIMAX_ROLES:
-        raise ValueError('Profile node roles do not match the MiniMax Dual-Clock adapter.')
+    if adapter == 'minimax_solsage_2stage':
+        valid_role_sets = (MINIMAX_SOLSAGE_ROLES, MINIMAX_SOLSAGE_ROLES | {'video_combine'})
+        if not isinstance(bindings, dict) or set(bindings) not in valid_role_sets:
+            raise ValueError(f'Profile node roles do not match the {adapter} adapter.')
+        required_inputs = dict(REQUIRED_INPUTS_SOLSAGE)
+        if 'video_combine' in bindings:
+            required_inputs['output'] = {'video'}
+    elif not isinstance(bindings, dict) or set(bindings) != expected_roles:
+        raise ValueError(f'Profile node roles do not match the {adapter} adapter.')
     validate_graph(workflow)
     ids = {}
     for role, spec in bindings.items():
@@ -72,7 +100,7 @@ def load_minimax_profile(workflow_path, workflow):
         node = workflow.get(node_id)
         if not node or node['class_type'] != spec.get('class_type'):
             raise ValueError(f'Profile {role}: expected {spec.get("class_type")} at node {node_id}. Check the profile.')
-        missing = REQUIRED_INPUTS.get(role, set()) - node['inputs'].keys()
+        missing = required_inputs.get(role, set()) - node['inputs'].keys()
         if missing:
             raise ValueError(f'Profile {role}: missing inputs {sorted(missing)} at node {node_id}.')
         ids[role] = node_id
@@ -128,20 +156,26 @@ def validate_profile_output(workflow, profile):
         for value in workflow[node_id]['inputs'].values():
             if isinstance(value, list) and len(value) == 2 and isinstance(value[0], str) and isinstance(value[1], int):
                 pending.append(value[0])
-    for role in ('prompt', 'conditioning', 'sampler', 'seed', 'duration'):
+    required_reachable = ('prompt', 'conditioning', 'sampler', 'seed', 'duration')
+    if profile.get('adapter') == 'minimax_solsage_2stage':
+        required_reachable += ('steps', 'split_sigmas', 'upscaler')
+        if 'video_combine' in ids:
+            required_reachable += ('video_combine',)
+    for role in required_reachable:
         if ids[role] not in seen:
             raise ValueError(f'Profile {role} is disconnected from the selected video output.')
 
 
-GRAPH_ADAPTERS = {'zimage', 'flux2', 'krea2', 'krea2_edit', 'qwen21_edit', 'ltx25'}
+GRAPH_ADAPTERS = {'zimage', 'ideogram46', 'ideogram46_edit', 'krea2', 'minimax_h3_edit', 'ltx25'}
 # Stable internal adapter slots, not source workflow IDs. Profiles bind the
 # exported graph to these contracts; omitted slots must not silently skip work.
 ADAPTER_SLOTS = {
     'zimage': set('1 2 3 4 5 6 7 8 9 10 11 12 15 16 17'.split()),
-    'flux2': {str(i) for i in range(1,14)},
+    'ideogram46': {str(i) for i in range(1, 15)},
+    'ideogram46_edit': {str(i) for i in range(1, 19)},
     'krea2': set('1 2 3 4 5 6 7 8 9 10 11 15'.split()),
-    'krea2_edit': set('1 2 3 4 5 6 7 8 9 10 11 12 13 15 16 17 18'.split()),
-    'qwen21_edit': set('52 53 54 56 59 61 62 65 66 68 69'.split()),
+    'minimax_h3_edit': {str(i) for i in range(1, 14)},
+    # qwen21_edit replaced by minimax_h3_edit
     'ltx25': set('1 2 3 4 5 6 7 8 9 11 12 13 14 15 16 17 18 19 22 23 24 25 26 32 33 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51'.split()),
 }
 
@@ -182,7 +216,7 @@ def read_graph_profile(workflow_path, workflow, adapter=None):
             raise ValueError(f'Profile {role}: missing inputs {sorted(missing)}.')
     if slots != ADAPTER_SLOTS[profile['adapter']]:
         raise ValueError('Profile adapter slots are incomplete or unsupported. Change source IDs, not adapter slots.')
-    prompt_slot, output_slot = ('59', '65') if profile['adapter'] == 'qwen21_edit' else ('5', '9')
+    prompt_slot, output_slot = ('6', '13') if profile['adapter'] == 'minimax_h3_edit' else ('5', '9')
     if bindings['prompt']['slot'] != prompt_slot or bindings['output']['slot'] != output_slot:
         raise ValueError('Profile prompt/output roles do not match the adapter contract.')
     capabilities = profile.get('capabilities')
@@ -272,7 +306,7 @@ def check_workflow_profile(path, workflow):
         data = json.loads(selected.read_text(encoding='utf-8-sig'))
     except (OSError, ValueError) as exc:
         raise ValueError(f'Cannot read workflow profile: {selected}') from exc
-    if isinstance(data, dict) and data.get('adapter') == 'minimax_dual_clock':
+    if isinstance(data, dict) and data.get('adapter') in MINIMAX_ADAPTERS:
         profile = load_minimax_profile(path, workflow)
         validate_profile_output(workflow, profile)
         return profile
@@ -280,3 +314,37 @@ def check_workflow_profile(path, workflow):
     binding = GraphProfileBinding(profile, workflow)
     binding.finish(binding.graph)
     return profile
+
+
+DEFAULT_VIDEO_CAPABILITIES = {
+    'text_to_video': True,
+    'first_last_frames': True,
+    'reference_images': True,
+    'middle_image': True,
+    'custom_lora': True,
+}
+
+
+def read_profile_capabilities(workflow_path):
+    """Read declared capabilities for a workflow profile, honoring custom/ overrides.
+
+    Returns permissive defaults if the sidecar profile is absent or unreadable so
+    UI construction never crashes before explicit preflight validation.
+    """
+    defaults = dict(DEFAULT_VIDEO_CAPABILITIES)
+    if not workflow_path:
+        return defaults
+    sidecar = profile_path(workflow_path)
+    custom = sidecar.parent / 'custom' / sidecar.name
+    selected = custom if custom.exists() else sidecar
+    try:
+        data = json.loads(selected.read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError):
+        return defaults
+    caps = data.get('capabilities') if isinstance(data, dict) else None
+    if not isinstance(caps, dict):
+        return defaults
+    for key, value in caps.items():
+        if isinstance(value, bool):
+            defaults[key] = value
+    return defaults

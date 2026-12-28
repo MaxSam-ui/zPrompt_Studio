@@ -26,8 +26,8 @@ def _normalizza_lora(nome, modello_attivo):
     """Verifica se il nome LoRA esiste ed è compatibile con il modello attivo nel Batch."""
     if nome in ["-", "Nessuno", "None", "nessuno", "none"]:
         return "-"
-    if modello_attivo == "Flux.2 Klein":
-        cartelle = [config.ottieni_lora_flux2_dir()]
+    if modello_attivo == "Ideogram 4.6":
+        cartelle = [config.ottieni_lora_ideogram_dir()]
     elif modello_attivo == "Krea-2 Turbo":
         cartelle = [config.ottieni_lora_krea2_dir()]
     else:
@@ -116,8 +116,7 @@ def genera_batch_con_monitor(
     if sampler_name not in valid_samplers:
         sampler_name = "linear/euler" if modello_immagine_attivo == "Krea-2 Turbo" else "dpmpp_2m_sde"
 
-    comfyui_manager.generazione_attiva = True
-    comfyui_manager.batch_attivo = True
+    comfyui_manager.start_batch()
 
     totale_immagini = len(target_files)
     prompts = []  
@@ -347,8 +346,7 @@ def genera_batch_con_monitor(
                 html_corrente = compila_galleria_html(immagini_attuali)
 
                 if status_msg.startswith("⏹️"):
-                    comfyui_manager.batch_attivo = False
-                    comfyui_manager.generazione_attiva = False
+                    comfyui_manager.end_batch()
                     yield status_msg, html_corrente, log.ottieni_tutti_i_log(), stato_gen, gr.update(label=f"{dl.get('stato_galleria', 'Gallery Status')} ({len(immagini_attuali)})"), prompt_testo
                     return
                 elif status_msg.startswith("❌"):
@@ -392,5 +390,4 @@ def genera_batch_con_monitor(
         yield final_status, html_galleria_batch_done, log.ottieni_tutti_i_log(), stato_gen, gr.update(label=f"{dl.get('stato_galleria', 'Gallery Status')} ({len(immagini_finali)})"), ultimo_prompt_visibile
 
     finally:
-        comfyui_manager.batch_attivo = False
-        comfyui_manager.generazione_attiva = False
+        comfyui_manager.end_batch()

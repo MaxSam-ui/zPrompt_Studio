@@ -766,6 +766,51 @@ h3 {
     transform: scale(1.1) !important;
 }
 
+/* Badge numerati temporanei 1 / 2 / 3 in modalità Modifica Immagine (Edit) */
+.gallery-item-btn-edit-num {
+    border-radius: 5px !important;
+    width: 24px !important;
+    height: 24px !important;
+    min-width: 24px !important;
+    max-width: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+    color: #ffffff !important;
+    cursor: pointer !important;
+    transition: transform 0.15s ease !important;
+}
+.gallery-item-btn-edit-num:hover {
+    transform: scale(1.12) !important;
+}
+.gallery-item-btn-edit-num.active-edit-1 {
+    background: #3b82f6 !important;
+    border: 1px solid #93c5fd !important;
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.85) !important;
+}
+.gallery-item-btn-edit-num.active-edit-2 {
+    background: #a855f7 !important;
+    border: 1px solid #d8b4fe !important;
+    box-shadow: 0 0 10px rgba(168, 85, 247, 0.85) !important;
+}
+.gallery-item-btn-edit-num.active-edit-3 {
+    background: #10b981 !important;
+    border: 1px solid #6ee7b7 !important;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.85) !important;
+}
+.gradio-container .gallery-item-wrapper.edit-slot-2 {
+    border: 2px solid #c084fc !important;
+}
+.gradio-container .gallery-item-wrapper.edit-slot-3 {
+    border: 2px solid #34d399 !important;
+}
+
 /* =========================================================================
    7. STRISCIA SEQUENZA DEDICATA PER IL TAB VIDEO (SOTTO A FRAME 1)
    ========================================================================= */

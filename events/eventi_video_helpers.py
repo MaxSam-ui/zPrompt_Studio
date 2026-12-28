@@ -153,8 +153,7 @@ def ripristina_compilazione_regia():
 
 # 5. GENERATE VIDEO (🎥)
 def avvia_blocco_generazione_video():
-    comfyui_manager.vlm_interrotto = False
-    comfyui_manager.generazione_attiva = True
+    comfyui_manager.start_generation()
     lbl = "🎥 ..."
     return (
         gr.update(interactive=False),

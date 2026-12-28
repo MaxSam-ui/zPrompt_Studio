@@ -10,7 +10,7 @@
 
 Lavora su una copia, provala in ComfyUI, esportala in formato API e associa il profilo corretto al percorso configurato nell’app. Esegui **Verifica installazione**, poi una generazione breve da Studio per ciascuna modalità che vuoi usare: la verifica strutturale da sola non certifica qualità, velocità o compatibilità completa.
 
-I profili coprono **tutti i workflow distribuiti**: Z-Image Turbo, Flux.2 Klein, Krea-2 Turbo, Krea-2 Edit, Qwen Image 2.1 Edit, LTX 2.5 e MiniMax Dual-Clock. Non è un importatore universale: cambiare la semantica dei nodi, il tipo di sampler o il protocollo del modello può richiedere un nuovo adattatore.
+I profili coprono **tutti i workflow distribuiti**: Z-Image Turbo, Ideogram 4.6 (T2I & Edit), Krea-2 Turbo, MiniMax H3 Image Edit, LTX 2.5 e MiniMax H3 SolSage 15+5. Non è un importatore universale: cambiare la semantica dei nodi, il tipo di sampler o il protocollo del modello può richiedere un nuovo adattatore.
 
 Il workflow API `minimax_h3_api.json` è accompagnato da `minimax_h3_api.profile.json`. Il profilo assegna a ogni ruolo (prompt, durata, seed, conditioning, sampler, uscita video, sorgente/destinazione LoRA e caricamento immagine) il relativo ID e tipo di nodo. Se rinumeri i nodi, aggiorni il profilo e i collegamenti nel workflow, senza modificare Python. I nomi degli ingressi sono quelli previsti dall'adattatore; non basta dichiarare un tipo diverso per renderlo compatibile.
 
@@ -21,10 +21,11 @@ Per personalizzare il profilo predefinito senza conflitti con gli aggiornamenti,
 | Workflow | Adapter | Operazioni |
 |---|---|---|
 | Z-Image Turbo | `zimage` | Testo, affinamento immagine, LoRA, seconda fase hires |
-| Flux.2 Klein | `flux2` | Testo, affinamento immagine, LoRA |
+| Ideogram 4.6 | `ideogram46` | Testo, affinamento immagine, Magic Prompt, LoRA |
+| Ideogram 4.6 Edit | `ideogram46_edit` | Edit (1-3 immagini), Magic Prompt Vision, Snapback, LoRA |
 | Krea-2 Turbo | `krea2` | Testo, affinamento immagine, LoRA, due fasi |
-| Krea-2 Edit | `krea2_edit` | Edit, LoRA incorporata nel workflow |
-| Qwen Image 2.1 Edit | `qwen21_edit` | Edit e LoRA personalizzate |
+| MiniMax H3 Image Edit | `minimax_h3_edit` | Edit (6-step anti-grain), calcolo MP automatico, LoRA personalizzate |
+<!-- qwen21_edit replaced by minimax_h3_edit -->
 | LTX 2.5 | `ltx25` | Testo, primo frame, primo/ultimo, guida intermedia, LoRA |
 
 Questi profili distinguono `id` (ID reale del nodo nel JSON esportato) e `slot` (ruolo numerico interno dell'adattatore). **Per rinumerare il workflow cambia `id`, lascia invariato `slot`.** Per esempio il prompt può passare da `id: "5"` a `id: "205"`, conservando `slot: "5"`. Non rimuovere i ruoli obbligatori: la preparazione deve poter trovare tutte le fasi, compresa la seconda generazione dove prevista. `class_type` deve corrispondere al nodo reale e `required_inputs` documenta gli ingressi necessari. Un nuovo tipo di nodo deve anche essere compatibile con il significato e i nomi degli ingressi dell'adattatore: il profilo non lo converte automaticamente.
@@ -56,7 +57,7 @@ Prima della generazione vengono controllati struttura, tipi dichiarati, ingressi
 
 Work on a copy, test it in ComfyUI, export it in API format and pair it with the correct profile at the path configured in the app. Run **Check installation**, then a short generation from Studio for each mode you intend to use: structural checks alone do not certify quality, speed or full compatibility.
 
-Profiles cover **all shipped workflows**: Z-Image Turbo, Flux.2 Klein, Krea-2 Turbo, Krea-2 Edit, Qwen Image 2.1 Edit, LTX 2.5 and MiniMax Dual-Clock. Pair an API workflow with a same-name `.profile.json` file. Each role maps to an actual node ID and class. Renumbering compatible nodes requires editing the workflow and profile, not Python. Input names and semantics must match the adapter; arbitrary new samplers/node behavior still require implementation.
+Profiles cover **all shipped workflows**: Z-Image Turbo, Ideogram 4.6 (T2I & Edit), Krea-2 Turbo, MiniMax H3 Image Edit, LTX 2.5 and MiniMax H3 SolSage 15+5. Pair an API workflow with a same-name `.profile.json` file. Each role maps to an actual node ID and class. Renumbering compatible nodes requires editing the workflow and profile, not Python. Input names and semantics must match the adapter; arbitrary new samplers/node behavior still require implementation.
 
 Place a private override in the workflow folder's `custom/` directory with the same profile filename. It takes precedence and is ignored by Git in the shipped workflows folder. Remove it to restore the default. Profiles are read for every graph preparation. Missing/invalid profiles fail explicitly.
 

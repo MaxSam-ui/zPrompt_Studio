@@ -10,30 +10,6 @@ from utils.lora_ui import lora_row_update
 
 def _ottieni_aggiornamenti_modello(modello_selezionato, s, is_editing, is_batch=False):
     cfg = workflow_registry.ottieni_config_modello_immagine(modello_selezionato)
-    
-    if is_editing and modello_selezionato != "Qwen Image 2.1":
-        cfg = workflow_registry.ottieni_config_modifica_immagine(modello_selezionato)
-        prefix = "qwen21_edit" if modello_selezionato == "Qwen Image 2.1" else "krea2_edit"
-        steps_val = s.get(f"steps_{prefix}") or cfg["steps"]["default"]
-        steps_val = max(cfg["steps"]["min"], min(cfg["steps"]["max"], steps_val))
-        sampler_val = s.get(f"sampler_{prefix}") or cfg["default_sampler"]
-        scheduler_val = s.get(f"scheduler_{prefix}") or cfg["default_scheduler"]
-        
-        if sampler_val not in cfg["samplers"]:
-            sampler_val = cfg["default_sampler"]
-        if scheduler_val not in cfg["schedulers"]:
-            scheduler_val = cfg["default_scheduler"]
-        
-        return (
-            gr.update(minimum=cfg["steps"]["min"], maximum=cfg["steps"]["max"], value=steps_val, label="Steps"),
-            gr.update(value=sampler_val, choices=cfg["samplers"]),
-            gr.update(value=scheduler_val, choices=cfg["schedulers"]),
-            gr.update(visible=False), gr.update(visible=False), lora_row_update(False), lora_row_update(False),
-            gr.update(visible=False), gr.update(visible=False), gr.update(visible=False),
-            gr.update(choices=["-"], value="-"), gr.update(value=1.0),
-            gr.update(choices=["-"], value="-"), gr.update(value=1.0),
-            gr.update(choices=["-"], value="-"), gr.update(value=1.0)
-        )
 
     suffix = "_batch" if is_batch else ""
     lora_visibili_key = "lora_batch_visibili_count" if is_batch else "lora_visibili_count"
@@ -98,25 +74,43 @@ def gestisci_cambio_modalita(mode, current_model):
     is_storyboard_mode = "storyboard" in mode_str
     is_sequenza_mode = "sequenza" in mode_str or "sequence" in mode_str
     
+    valid_gen_models = workflow_registry.elenca_modelli_immagine()
+    if current_model in valid_gen_models:
+        s_attiva["ultimo_modello_generazione"] = current_model
+
+    fallback_gen_model = s_attiva.get("ultimo_modello_generazione", "Z-Image Turbo")
+    if fallback_gen_model not in valid_gen_models:
+        fallback_gen_model = "Z-Image Turbo"
+
+    valid_edit_models = workflow_registry.elenca_modelli_edit_immagine()
     if is_edit_mode:
         mode_reale = "Modifica Immagine (Edit)"
-        orig_model = current_model if current_model in ("Krea-2 Turbo", "Qwen Image 2.1") else "Krea-2 Turbo"
+        orig_model = current_model if current_model in valid_edit_models else valid_edit_models[0]
         is_editing = True
     elif is_storyboard_mode:
         mode_reale = "Storyboard"
-        orig_model = current_model if current_model in workflow_registry.elenca_modelli_immagine() else "Z-Image Turbo"
+        orig_model = current_model if current_model in valid_gen_models else fallback_gen_model
         is_editing = False
     elif is_sequenza_mode:
         mode_reale = "Sequenza Immagini AI"
-        orig_model = current_model if current_model in workflow_registry.elenca_modelli_immagine() else "Z-Image Turbo"
+        orig_model = current_model if current_model in valid_gen_models else fallback_gen_model
         is_editing = False
     else:
         mode_reale = "Classica (1 Immagine)"
-        orig_model = current_model if current_model in workflow_registry.elenca_modelli_immagine() else "Z-Image Turbo"
+        orig_model = current_model if current_model in valid_gen_models else fallback_gen_model
         is_editing = False
 
     s_attiva["generation_mode"] = mode_reale
-    sessione.salva_sessione({"generation_mode": mode_reale})
+    s_attiva["modello_immagine_attivo"] = orig_model
+    s_attiva["edit_selected_images"] = []
+    updates_mode_sess = {
+        "generation_mode": mode_reale,
+        "modello_immagine_attivo": orig_model,
+        "edit_selected_images": [],
+    }
+    if current_model in valid_gen_models:
+        updates_mode_sess["ultimo_modello_generazione"] = current_model
+    sessione.salva_sessione(updates_mode_sess)
     
     lang = s_attiva.get("lingua_selezionata", "IT")
     dl = lingua.LINGUE.get(lang, lingua.LINGUE.get("IT", {}))
@@ -143,8 +137,16 @@ def gestisci_cambio_modalita(mode, current_model):
 
     edit_grounding = int(s_attiva.get("krea2_edit_grounding_px", 768))
 
-    html_classica = media_utils.compila_galleria_html(s_attiva.get("immagini_generate_cumulate", []))
-    html_storyboard = media_utils.compila_galleria_html(s_attiva.get("lista_frame_storyboard_attivi", []))
+    html_classica = media_utils.compila_galleria_html(
+        s_attiva.get("immagini_generate_cumulate", []),
+        edit_selected_images=[],
+        edit_mode=is_edit_mode,
+    )
+    html_storyboard = media_utils.compila_galleria_html(
+        s_attiva.get("lista_frame_storyboard_attivi", []),
+        edit_selected_images=[],
+        edit_mode=False,
+    )
 
     if is_sequenza_mode:
         ui_updates = (
@@ -167,15 +169,15 @@ def gestisci_cambio_modalita(mode, current_model):
         ui_updates = (
             gr.update(visible=False), gr.update(visible=False, value=1), gr.update(value=btn_genera_edit_testo),
             gr.update(visible=True, value=html_classica, elem_classes=["edit-mode-active"]), gr.update(visible=False, value=html_storyboard),
-            gr.update(choices=["Krea-2 Turbo", "Qwen Image 2.1"], value=orig_model),
+            gr.update(choices=valid_edit_models, value=orig_model),
             gr.update(visible=False, value=edit_instruction_salvata),
             gr.update(visible=False), gr.update(visible=False), gr.update(visible=False),
-            gr.update(visible=True), gr.update(visible=orig_model != "Qwen Image 2.1", value=edit_grounding),
+            gr.update(visible=True), gr.update(visible=False, value=edit_grounding),
             gr.update(label=dl.get("edit_instructions_label", "Cosa vuoi fare o cambiare?"), value=edit_instruction_salvata),
             gr.update(value=dl.get("btn_optimize_instruction", "🪄 Ottimizza Istruzione AI")),
             gr.update(value=dl.get("edit_title", "🪄 Modifica Immagine con AI")),
             gr.update(label=dl.get("source_edit_label", "Sorgente Edit")),
-            gr.update(visible=False), gr.update(visible=orig_model != "Qwen Image 2.1"), gr.update(visible=orig_model == "Qwen Image 2.1"), gr.update(visible=orig_model != "Qwen Image 2.1"),
+            gr.update(visible=False), gr.update(visible=True), gr.update(visible=True), gr.update(visible=False),
             gr.update(choices=choices_story, value=story_preset), gr.update(value=story_pannelli), gr.update(value=story_refine), gr.update(value=story_denoise),
             gr.update(visible=False), gr.update(value=seq_preset), gr.update(value=seq_scatti),
             gr.update(visible=False, open=False)

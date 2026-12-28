@@ -518,10 +518,10 @@ def prepara_workflow_minimax_h3(
     v_fps="24", v_durata=5.0, v_rapporto="16:9", v_risoluzione="720p",
     v_cfg=3.0, v_strength=1.0, v_compression=15, v_seed_mode="randomize",
     solo_testo_video=False,
-    steps=8, denoise=1.0, scheduler="beta"
+    steps=20, denoise=1.0, scheduler="simple"
 ):
     """
-    Prepara il workflow MiniMax H3 Singularity (Reference-to-Video / Dual-Clock Sampler).
+    Prepara il workflow MiniMax H3 Singularity v1.3 (Ref2VA SolSage 2-Stage 15+5 / Dual-Clock).
     """
     with open(file_path, 'r', encoding='utf-8') as f:
         wf = json.load(f)
@@ -544,8 +544,18 @@ def prepara_workflow_minimax_h3(
     if nodes['duration'] in wf:
         wf[nodes['duration']]["inputs"]["value"] = durata_float
 
-    # 3. Dual-Clock Sampler (nodo 332)
-    if nodes['sampler'] in wf:
+    # 3. Sampler / Scheduler (Dual-Clock o SolSage 2-Stage 15+5)
+    is_solsage = profile.get('adapter') == 'minimax_solsage_2stage'
+    if is_solsage:
+        total_steps = max(2, int(steps))
+        if nodes['steps'] in wf:
+            wf[nodes['steps']]["inputs"]["value"] = total_steps
+        if nodes['sampler'] in wf:
+            wf[nodes['sampler']]["inputs"]["scheduler"] = str(scheduler)
+        if nodes['split_sigmas'] in wf:
+            ratio = 0.67 if total_steps <= 12 else 0.75
+            wf[nodes['split_sigmas']]["inputs"]["step"] = max(1, min(total_steps - 1, int(round(total_steps * ratio))))
+    elif nodes['sampler'] in wf:
         wf[nodes['sampler']]["inputs"]["steps"] = int(steps)
         wf[nodes['sampler']]["inputs"]["scheduler"] = str(scheduler)
         if "sampler_name" in p_adv:
@@ -555,20 +565,40 @@ def prepara_workflow_minimax_h3(
         if "shift_audio" in p_adv:
             wf[nodes['sampler']]["inputs"]["shift_audio"] = p_adv["shift_audio"]
 
-    # 4. Impostazione Seed (nodo 256)
+    # 4. Impostazione Seed
     seed_val = int(seed_immagine_base) if seed_immagine_base is not None else random.randint(1000000000000, 9999999999999)
     if nodes['seed'] in wf:
         wf[nodes['seed']]["inputs"]["noise_seed"] = seed_val
 
-    # 5. Dimensioni & Aspect Ratio (divisibili per 24 come da specifica del modello)
+    # 5. Dimensioni & Aspect Ratio
     lato_corto = {"256p": 256, "360p": 360, "480p": 480, "720p": 720, "1080p": 1080}.get(v_risoluzione, 720)
     rapporto = {"16:9": 16/9, "9:16": 9/16, "4:3": 4/3, "3:4": 3/4, "1:1": 1/1}.get(v_rapporto, 16/9)
     is_landscape = rapporto >= 1.0
-    larghezza, altezza = calcola_dimensioni_divisibili_ottimali(lato_corto, rapporto, ratio_is_w_over_h=is_landscape, multiple=24)
+    if is_solsage and nodes.get('upscaler') in wf:
+        up_scale = float(wf[nodes['upscaler']]["inputs"].get("mode.scale", 2.0) or 2.0)
+        stage1_short = max(64, int(round(lato_corto / up_scale)))
+        larghezza, altezza = calcola_dimensioni_divisibili_ottimali(stage1_short, rapporto, ratio_is_w_over_h=is_landscape, multiple=32)
+    else:
+        larghezza, altezza = calcola_dimensioni_divisibili_ottimali(lato_corto, rapporto, ratio_is_w_over_h=is_landscape, multiple=24)
 
     if nodes['conditioning'] in wf:
+        old_dim_nodes = set()
+        for dim_key in ("width", "height"):
+            old_dim = wf[nodes['conditioning']]["inputs"].get(dim_key)
+            if isinstance(old_dim, list) and len(old_dim) == 2 and isinstance(old_dim[0], str):
+                old_dim_nodes.add(old_dim[0])
         wf[nodes['conditioning']]["inputs"]["width"] = int(larghezza)
         wf[nodes['conditioning']]["inputs"]["height"] = int(altezza)
+        for d_nid in old_dim_nodes:
+            if d_nid in wf and wf[d_nid].get("class_type") == "ResolutionSelector":
+                still_used = any(
+                    isinstance(v, list) and len(v) == 2 and v[0] == d_nid
+                    for k_o, n_o in wf.items()
+                    if k_o != d_nid and isinstance(n_o.get("inputs"), dict)
+                    for v in n_o["inputs"].values()
+                )
+                if not still_used:
+                    wf.pop(d_nid, None)
 
     # 6. Gestione Immagini di Riferimento (nodo 51 e nodo 265)
     comfy_input_dir = os.path.join(config.COMFYUI_DIR, "ComfyUI", "input")
@@ -593,9 +623,22 @@ def prepara_workflow_minimax_h3(
 
     # Rebuild all reference slots from the current request, including workflows
     # saved with more than two references.
+    old_ref_loaders = set()
     for key in list(wf[nodes['conditioning']]["inputs"]):
         if key.startswith("ref_images."):
-            del wf[nodes['conditioning']]["inputs"][key]
+            old_val = wf[nodes['conditioning']]["inputs"].pop(key)
+            if isinstance(old_val, list) and len(old_val) == 2 and isinstance(old_val[0], str) and old_val[0] != nodes['first_image']:
+                old_ref_loaders.add(old_val[0])
+    for ref_nid in old_ref_loaders:
+        if ref_nid in wf and wf[ref_nid].get("class_type") == "LoadImage":
+            still_used = any(
+                isinstance(v, list) and len(v) == 2 and v[0] == ref_nid
+                for k_o, n_o in wf.items()
+                if k_o != ref_nid and isinstance(n_o.get("inputs"), dict)
+                for v in n_o["inputs"].values()
+            )
+            if not still_used:
+                wf.pop(ref_nid, None)
 
     # Pulizia preventiva slot aggiuntivi
     for extra_id in [nodes['last_image'], nodes['middle_image']]:
@@ -637,6 +680,9 @@ def prepara_workflow_minimax_h3(
         wf[nodes['conditioning']]["inputs"][f"ref_images.ref_image_{slot}"] = [nodes['middle_image'], 0]
 
     use_keyframes = profile['image_mode'] == 'native_keyframes'
+    frames = max(5, round(durata_float * 24))
+    frames += (5 - frames % 17) % 17
+
     if use_keyframes and not solo_testo_video and (has_ref_img or has_last_img):
         source = wf[nodes['conditioning']]["inputs"]
         inputs = {key: source[key] for key in ("prompt", "clip", "vae", "width", "height", "length")}
@@ -650,23 +696,92 @@ def prepara_workflow_minimax_h3(
             inputs["last_frame"] = [nodes['last_image'], 0]
         wf[nodes['conditioning']] = {"class_type": "MiniMaxH3ImageToVideo", "inputs": inputs}
         if nodes['middle_image'] in wf:
-            frames = max(5, round(durata_float * 24))
-            frames += (5 - frames % 17) % 17
             wf[nodes['middle_guide']] = {"class_type": "MiniMaxH3AddGuide", "inputs": {
                 "positive": [nodes['conditioning'], 0], "latent": [nodes['conditioning'], 1], "vae": inputs["vae"],
                 "image": [nodes['middle_image'], 0], "frame_idx": (frames - 1) // 2}}
             wf[nodes['guider']]["inputs"]["conditioning"] = [nodes['middle_guide'], 0]
+            if is_solsage and nodes.get('guider_stage2') in wf and nodes.get('concat_stage2') in wf:
+                wf[nodes['middle_guide_stage2']] = {"class_type": "MiniMaxH3AddGuide", "inputs": {
+                    "positive": [nodes['conditioning'], 0], "latent": [nodes['concat_stage2'], 0], "vae": inputs["vae"],
+                    "image": [nodes['middle_image'], 0], "frame_idx": (frames - 1) // 2}}
+                wf[nodes['guider_stage2']]["inputs"]["conditioning"] = [nodes['middle_guide_stage2'], 0]
         log.registra("MiniMax: native first/last keyframe conditioning enabled.")
+    elif not use_keyframes and not solo_testo_video and (has_ref_img or has_last_img) and profile.get('lock_keyframes', is_solsage):
+        # Modalità Ref2VA SolSage (Auto_Scene): mantiene MiniMaxH3ReferenceToVideo (con audio_vae)
+        # e ancora i frame selezionati (First idx 0, Middle, Last idx -1) tramite MiniMaxH3AddGuide su Stage 1 e Stage 2.
+        vae_link = wf[nodes['conditioning']]["inputs"].get("vae")
+        guide_specs = []
+        if has_ref_img:
+            guide_specs.append(('first_guide', 'first_guide_stage2', [nodes['first_image'], 0], 0))
+        if nodes['middle_image'] in wf:
+            guide_specs.append(('middle_guide', 'middle_guide_stage2', [nodes['middle_image'], 0], (frames - 1) // 2))
+        if has_last_img and (not has_ref_img or nodes['last_image'] in wf):
+            last_node = nodes['last_image'] if nodes['last_image'] in wf else nodes['first_image']
+            guide_specs.append(('last_guide', 'last_guide_stage2', [last_node, 0], -1))
 
-    wf[nodes['prompt']]['inputs']['text'] = minimax_payload(
+        if guide_specs and vae_link and nodes['guider'] in wf:
+            pos_s1 = wf[nodes['guider']]["inputs"]["conditioning"]
+            lat_s1 = [nodes['conditioning'], 1]
+            for role_s1, _, img_link, f_idx in guide_specs:
+                gid = nodes[role_s1]
+                wf[gid] = {
+                    "class_type": "MiniMaxH3AddGuide",
+                    "inputs": {
+                        "positive": pos_s1,
+                        "latent": lat_s1,
+                        "vae": vae_link,
+                        "image": img_link,
+                        "frame_idx": f_idx,
+                    },
+                }
+                pos_s1 = [gid, 0]
+            wf[nodes['guider']]["inputs"]["conditioning"] = pos_s1
+
+            if is_solsage and nodes.get('guider_stage2') in wf and nodes.get('concat_stage2') in wf:
+                pos_s2 = wf[nodes['guider_stage2']]["inputs"]["conditioning"]
+                lat_s2 = [nodes['concat_stage2'], 0]
+                for _, role_s2, img_link, f_idx in guide_specs:
+                    gid2 = nodes[role_s2]
+                    wf[gid2] = {
+                        "class_type": "MiniMaxH3AddGuide",
+                        "inputs": {
+                            "positive": pos_s2,
+                            "latent": lat_s2,
+                            "vae": vae_link,
+                            "image": img_link,
+                            "frame_idx": f_idx,
+                        },
+                    }
+                    pos_s2 = [gid2, 0]
+                wf[nodes['guider_stage2']]["inputs"]["conditioning"] = pos_s2
+            log.registra("MiniMax H3 SolSage: Ref2VA + MiniMaxH3AddGuide frame locking active on Stage 1 & Stage 2.")
+
+    prompt_text_key = 'value' if 'value' in wf[nodes['prompt']]['inputs'] else 'text'
+    wf[nodes['prompt']]['inputs'][prompt_text_key] = minimax_payload(
         prompt_video.strip(), format=minimax_format(profile), duration=durata_float,
         first=bool(has_ref_img and not solo_testo_video),
         last=bool(has_last_img and not solo_testo_video and
                   (use_keyframes or not has_ref_img or nodes['last_image'] in wf)),
         middle=bool(nodes['middle_image'] in wf and not solo_testo_video))
 
-    # 7. Formato Video Output VHS (nodo 264)
-    if nodes['output'] in wf:
+    # Bypass opzionale nodi post-processing Orion4D (se presenti in workflow custom importati)
+    for filter_cls, flag_key in (("Orion4D_FXMax_Clarity", "bypass_clarity"), ("Orion4D_FXMax_DCTLToneMapper", "bypass_tonemap")):
+        if not p_adv.get(flag_key, True):
+            continue
+        for fid in [k for k, n in wf.items() if isinstance(n, dict) and n.get("class_type") == filter_cls]:
+            src_img = wf[fid].get("inputs", {}).get("image")
+            if src_img:
+                for n_data in wf.values():
+                    if isinstance(n_data.get("inputs"), dict):
+                        for k_in, v_in in list(n_data["inputs"].items()):
+                            if v_in == [fid, 0]:
+                                n_data["inputs"][k_in] = src_img
+            wf.pop(fid, None)
+
+    # 7. Formato Video Output (CreateVideo o VHS_VideoCombine)
+    if is_solsage and nodes.get('video_combine') in wf:
+        wf[nodes['video_combine']]["inputs"]["fps"] = 24
+    elif nodes['output'] in wf:
         wf[nodes['output']]["inputs"]["frame_rate"] = 24
         if "crf" in p_fmt:
             wf[nodes['output']]["inputs"]["crf"] = p_fmt["crf"]

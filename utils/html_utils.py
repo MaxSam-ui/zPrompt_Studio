@@ -112,13 +112,19 @@ def calcola_stato_spia_video(s_sessione, stato_gen, solo_testo):
     return html_badge
 
 
-def compila_galleria_html(immagini_list, percorso_selezionato=None, percorso_destinazione=None):
+def compila_galleria_html(immagini_list, percorso_selezionato=None, percorso_destinazione=None, edit_selected_images=None, edit_mode=None):
     from core import sessione as core_sessione
     s_reale = core_sessione.carica_ultima_sessione()
     lang = s_reale.get("lingua_selezionata", "IT")
     
     from core import lingua
     dl = lingua.ottieni_dizionario_lingua(lang)
+
+    if edit_mode is None:
+        gen_mode_curr = str(s_reale.get("generation_mode", "Classica (1 Immagine)")).lower()
+        is_edit_mode = ("edit" in gen_mode_curr or "modifica" in gen_mode_curr)
+    else:
+        is_edit_mode = bool(edit_mode)
 
     if immagini_list:
         viste = set()
@@ -155,6 +161,15 @@ def compila_galleria_html(immagini_list, percorso_selezionato=None, percorso_des
     if target_sel_f and target_sel_l and norm_path_sicuro(target_sel_f) == norm_path_sicuro(target_sel_l):
         target_sel_l = None
 
+    raw_edit_list = edit_selected_images if edit_selected_images is not None else s_reale.get("edit_selected_images", [])
+    edit_norms = []
+    if is_edit_mode and isinstance(raw_edit_list, list):
+        for ep in raw_edit_list:
+            if ep and os.path.exists(os.path.abspath(ep)):
+                enorm = norm_path_sicuro(ep)
+                if enorm not in edit_norms and len(edit_norms) < 3:
+                    edit_norms.append(enorm)
+
     items_html = ""
     for idx, img_path in enumerate(immagini_list):
         if not img_path:
@@ -177,13 +192,7 @@ def compila_galleria_html(immagini_list, percorso_selezionato=None, percorso_des
             abs_path_normalizzato = abs_path.replace("\\", "/")
             url_servito = f"/gradio_api/file={abs_path_normalizzato}?v={mtime}"
         
-        is_f = bool(target_sel_f and norm_path_sicuro(abs_path) == norm_path_sicuro(target_sel_f))
-        is_l = bool(target_sel_l and norm_path_sicuro(abs_path) == norm_path_sicuro(target_sel_l))
-                
-        classe_selected = " selected-thumbnail" if is_f else ""
-        class_btn_f = "gallery-item-btn-frame-f active-f" if is_f else "gallery-item-btn-frame-f"
-        class_btn_l = "gallery-item-btn-frame-l active-l" if is_l else "gallery-item-btn-frame-l"
-        
+        abs_norm = norm_path_sicuro(abs_path)
         is_generata_internamente = False
         try:
             output_dir_abs = os.path.abspath(config.STUDIO_OUTPUT_DIR)
@@ -192,15 +201,38 @@ def compila_galleria_html(immagini_list, percorso_selezionato=None, percorso_des
             pass
             
         btn_delete_html = f'<button class="gallery-item-btn-delete" data-idx="{idx}" data-key="{gallery_item_key(abs_path)}" title="{lbl_delete}">🗑️</button>' if is_generata_internamente else ""
+
+        if is_edit_mode:
+            edit_rank = (edit_norms.index(abs_norm) + 1) if abs_norm in edit_norms else 0
+            classe_selected = f" selected-thumbnail edit-slot-{edit_rank}" if edit_rank > 0 else ""
+            if edit_rank > 0:
+                lbl_slot = (f"Immagine {edit_rank} (<Picture {edit_rank}>) — clicca per rimuovere"
+                            if lang == "IT" else f"Image {edit_rank} (<Picture {edit_rank}>) — click to remove")
+                badges_html = f"""
+                <div class="gallery-item-btn-group-fl">
+                    <button class="gallery-item-btn-edit-num active-edit-{edit_rank}" data-idx="{idx}" title="{lbl_slot}">{edit_rank}</button>
+                </div>
+                """
+            else:
+                badges_html = ""
+        else:
+            is_f = bool(target_sel_f and abs_norm == norm_path_sicuro(target_sel_f))
+            is_l = bool(target_sel_l and abs_norm == norm_path_sicuro(target_sel_l))
+            classe_selected = " selected-thumbnail" if is_f else ""
+            class_btn_f = "gallery-item-btn-frame-f active-f" if is_f else "gallery-item-btn-frame-f"
+            class_btn_l = "gallery-item-btn-frame-l active-l" if is_l else "gallery-item-btn-frame-l"
+            badges_html = f"""
+            <div class="gallery-item-btn-group-fl">
+                <button class="{class_btn_f}" data-idx="{idx}" title="Frame 1 (Iniziale)">F</button>
+                <button class="{class_btn_l}" data-idx="{idx}" title="Frame Ultimo (Finale)">L</button>
+            </div>
+            """
         
         items_html += f"""
         <div class="gallery-item-wrapper{classe_selected}" data-idx="{idx}">
             <img src="{url_servito}" class="gallery-thumbnail" data-idx="{idx}">
             {btn_delete_html}
-            <div class="gallery-item-btn-group-fl">
-                <button class="{class_btn_f}" data-idx="{idx}" title="Frame 1 (Iniziale)">F</button>
-                <button class="{class_btn_l}" data-idx="{idx}" title="Frame Ultimo (Finale)">L</button>
-            </div>
+            {badges_html}
             <button class="gallery-item-btn-expand" data-idx="{idx}" data-src="{url_servito}" title="{lbl_expand}">🔍</button>
         </div>
         """

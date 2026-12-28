@@ -60,6 +60,7 @@ class WorkflowProfilesTest(unittest.TestCase):
         return self.adapter.prepara_workflow_minimax_h3(str(self.path), 'A woman walks. Audio: wind.', seed_immagine_base=42, **kwargs)
 
     def test_modes_and_references(self):
+        cond_id = self.profile['nodes']['conditioning']['id']
         for mode in ('references', 'native_keyframes'):
             self.profile['image_mode'] = mode
             self.save()
@@ -68,7 +69,7 @@ class WorkflowProfilesTest(unittest.TestCase):
                     graph = self.build(percorso_immagine_origine=self.images[0] if first else None,
                                        percorso_immagine_destinazione=self.images[1] if last else None,
                                        percorso_immagine_intermedia=self.images[2] if middle else None)
-                    node = graph['265']
+                    node = graph[cond_id]
                     native = mode == 'native_keyframes' and (first or last)
                     self.assertEqual(node['class_type'], 'MiniMaxH3ImageToVideo' if native else 'MiniMaxH3ReferenceToVideo')
                     if native:
@@ -78,26 +79,36 @@ class WorkflowProfilesTest(unittest.TestCase):
                         refs = [k for k in node['inputs'] if k.startswith('ref_images.')]
                         self.assertEqual(len(refs), int(first)+int(last)+int(middle))
         graph = self.build(solo_testo_video=True, percorso_immagine_origine=self.images[0], percorso_immagine_destinazione=self.images[1])
-        self.assertFalse(any(k.startswith('ref_images.') for k in graph['265']['inputs']))
+        self.assertFalse(any(k.startswith('ref_images.') for k in graph[cond_id]['inputs']))
 
     def test_real_prompt_payload_matches_profile_and_keyframes(self):
+        prompt_id = self.profile['nodes']['prompt']['id']
+        cond_id = self.profile['nodes']['conditioning']['id']
+        prompt_key = 'value' if 'value' in self.graph[prompt_id]['inputs'] else 'text'
+        # Default shipped SolSage profile uses 'references' mode + AddGuide frame locking.
+        graph=self.build(percorso_immagine_origine=self.images[0],percorso_immagine_destinazione=self.images[1],percorso_immagine_intermedia=self.images[2],v_durata=10)
+        text=graph[prompt_id]['inputs'][prompt_key]
+        self.assertIn('subject_definitions:',text)
+        self.assertIn('<Picture 3>: intermediate scene state',text)
+        self.assertEqual(graph[cond_id]['class_type'], 'MiniMaxH3ReferenceToVideo')
+        self.assertIn('audio_vae', graph[cond_id]['inputs'])
+        self.assertEqual(len([k for k in graph[cond_id]['inputs'] if k.startswith('ref_images.')]),3)
+        # Switch to native_keyframes mode and verify base format payload.
+        self.profile['image_mode']='native_keyframes';self.save()
         graph=self.build(percorso_immagine_origine=self.images[0],percorso_immagine_destinazione=self.images[1],v_durata=10)
-        text=graph['263']['inputs']['text']
+        text=graph[prompt_id]['inputs'][prompt_key]
         self.assertIn('10.00-second',text)
         self.assertIn('integrated_multimodal_description:',text)
         self.assertNotIn('subject_definitions:',text)
-        self.profile['image_mode']='references';self.save()
-        graph=self.build(percorso_immagine_origine=self.images[0],percorso_immagine_destinazione=self.images[1],percorso_immagine_intermedia=self.images[2])
-        text=graph['263']['inputs']['text']
-        self.assertIn('subject_definitions:',text)
-        self.assertIn('<Picture 3>: intermediate scene state',text)
-        self.assertEqual(len([k for k in graph['265']['inputs'] if k.startswith('ref_images.')]),3)
 
     def test_duplicate_reference_does_not_create_a_phantom_picture(self):
+        prompt_id = self.profile['nodes']['prompt']['id']
+        cond_id = self.profile['nodes']['conditioning']['id']
+        prompt_key = 'value' if 'value' in self.graph[prompt_id]['inputs'] else 'text'
         self.profile['image_mode']='references';self.save()
         graph=self.build(percorso_immagine_origine=self.images[0],percorso_immagine_destinazione=self.images[0])
-        self.assertNotIn('<Picture 2>',graph['263']['inputs']['text'])
-        self.assertEqual(len([k for k in graph['265']['inputs'] if k.startswith('ref_images.')]),1)
+        self.assertNotIn('<Picture 2>',graph[prompt_id]['inputs'][prompt_key])
+        self.assertEqual(len([k for k in graph[cond_id]['inputs'] if k.startswith('ref_images.')]),1)
 
     def test_renumbered_graph_produces_equivalent_result_with_lora(self):
         args = dict(percorso_immagine_origine=self.images[0], percorso_immagine_destinazione=self.images[1], percorso_immagine_intermedia=self.images[2], lv1_n='example.safetensors', lv1_s=0.7)
@@ -118,24 +129,30 @@ class WorkflowProfilesTest(unittest.TestCase):
         self.assertEqual(rename(changed, {v:k for k,v in mapping.items()}), original)
 
     def test_checkpoint_name_does_not_choose_image_mode(self):
+        cond_id = self.profile['nodes']['conditioning']['id']
+        lora_src_id = self.profile['nodes']['lora_source']['id']
         self.profile['image_mode'] = 'references'
-        self.graph['192']['inputs']['unet_name'] = 'some_fl2va_name.safetensors'
+        self.graph[lora_src_id]['inputs']['unet_name'] = 'some_fl2va_name.safetensors'
         self.save()
-        self.assertEqual(self.build(percorso_immagine_origine=self.images[0])['265']['class_type'], 'MiniMaxH3ReferenceToVideo')
+        self.assertEqual(self.build(percorso_immagine_origine=self.images[0])[cond_id]['class_type'], 'MiniMaxH3ReferenceToVideo')
 
     def test_capability_and_connection_failures(self):
+        prompt_id = self.profile['nodes']['prompt']['id']
+        cond_id = self.profile['nodes']['conditioning']['id']
+        orig_class = self.graph[prompt_id]['class_type']
         self.profile['capabilities']['custom_lora'] = False
         self.save()
         with self.assertRaisesRegex(ValueError, 'custom LoRA'): self.build(lv1_n='test.safetensors')
-        self.graph['263']['class_type'] = 'UnexpectedNode'
+        self.graph[prompt_id]['class_type'] = 'UnexpectedNode'
         self.save()
         with self.assertRaisesRegex(ValueError, 'Profile prompt'): self.build()
-        self.graph['263']['class_type'] = 'Text'
-        self.graph['265']['inputs']['prompt'] = 'Disconnected prompt'
+        self.graph[prompt_id]['class_type'] = orig_class
+        self.graph[cond_id]['inputs']['prompt'] = 'Disconnected prompt'
         self.save()
         with self.assertRaisesRegex(ValueError, 'disconnected'): self.build()
 
     def test_override_and_generated_id_collision(self):
+        cond_id = self.profile['nodes']['conditioning']['id']
         folder = self.folder/'custom'
         folder.mkdir()
         custom = copy.deepcopy(self.profile)
@@ -145,17 +162,17 @@ class WorkflowProfilesTest(unittest.TestCase):
         self.save()
         result = self.build(percorso_immagine_origine=self.images[0], percorso_immagine_destinazione=self.images[1])
         self.assertEqual(result['studio_last_image']['inputs']['text'], 'Keep me')
-        self.assertEqual(result['265']['class_type'], 'MiniMaxH3ReferenceToVideo')
+        self.assertEqual(result[cond_id]['class_type'], 'MiniMaxH3ReferenceToVideo')
 
     def test_missing_or_inconsistent_profile_fails_without_changing_workflow(self):
         before = self.path.read_bytes()
         self.profiles.profile_path(self.path).unlink()
         with self.assertRaisesRegex(ValueError, 'Cannot read workflow profile'): self.build()
         self.assertEqual(self.path.read_bytes(), before)
-        self.profile['capabilities']['first_last_frames'] = False
+        self.profile['capabilities']['reference_images'] = False
         self.save()
         with self.assertRaisesRegex(ValueError, 'conflicts'): self.build()
-        self.profile['capabilities']['first_last_frames'] = True
+        self.profile['capabilities']['reference_images'] = True
         self.profile['nodes']['duration']['id'] = self.profile['nodes']['seed']['id']
         self.save()
         with self.assertRaises(ValueError): self.build()
@@ -163,9 +180,59 @@ class WorkflowProfilesTest(unittest.TestCase):
     def test_shipped_profile_can_be_checked_without_sampling(self):
         profile = self.profiles.load_minimax_profile(self.path, self.graph)
         self.profiles.validate_profile_output(self.graph, profile)
-        self.graph['226']['inputs']['noise'] = ['does_not_exist', 0]
+        self.graph['125']['inputs']['noise'] = ['does_not_exist', 0]
         self.save()
         with self.assertRaisesRegex(ValueError, 'Broken workflow link'): self.build()
+
+    def test_solsage_2stage_steps_split_half_res_and_stage2_middle_guide(self):
+        graph = self.build(
+            percorso_immagine_origine=self.images[0],
+            percorso_immagine_destinazione=self.images[1],
+            percorso_immagine_intermedia=self.images[2],
+            v_risoluzione='720p',
+            v_rapporto='16:9',
+            steps=20,
+            scheduler='simple',
+        )
+        self.assertEqual(graph['127']['inputs']['unet_name'], 'MiniMax\\Sulphur3_10ErosMax_SingularityV2_TriPRISM_TurboFusion_realism_pruned_w6a8_g32.safetensors')
+        self.assertEqual(graph['119']['inputs']['vae_name'], 'minimax_h3_video_vae_fp16.safetensors')
+        # Stage 1 uses SolAttnMiniMax ("192"); Stage 2 uses MiniMaxH3SigmaShift ("201") after Dense SageAttention ("181").
+        self.assertEqual(graph['126']['inputs']['model'], ['192', 0])
+        self.assertEqual(graph['192']['inputs']['model'], ['201', 0])
+        self.assertEqual(graph['188']['inputs']['model'], ['201', 0])
+        self.assertEqual(graph['201']['class_type'], 'MiniMaxH3SigmaShift')
+        self.assertEqual(graph['143']['inputs']['value'], 20)
+        self.assertEqual(graph['184']['inputs']['step'], 15)
+        self.assertEqual(graph['124']['inputs']['scheduler'], 'simple')
+        # Verify adaptive 0.67 ratio for <=12 steps (10 -> 7+3).
+        graph_10 = self.build(
+            percorso_immagine_origine=self.images[0],
+            v_risoluzione='720p',
+            v_rapporto='16:9',
+            steps=10,
+            scheduler='simple',
+        )
+        self.assertEqual(graph_10['143']['inputs']['value'], 10)
+        self.assertEqual(graph_10['184']['inputs']['step'], 7)
+        # Stage 1 runs at half resolution (multiple of 32) before 2x latent upscale.
+        self.assertEqual(graph['136']['inputs']['width'] % 32, 0)
+        self.assertEqual(graph['136']['inputs']['height'] % 32, 0)
+        self.assertEqual(graph['136']['inputs']['width'], 672)
+        self.assertEqual(graph['136']['inputs']['height'], 384)
+        # VHS_VideoCombine receives pure VAEDecode output directly (Orion4D filters bypassed) with CRF 14.
+        self.assertEqual(graph['92']['class_type'], 'VHS_VideoCombine')
+        self.assertEqual(graph['92']['inputs']['images'], ['122', 0])
+        self.assertEqual(graph['92']['inputs']['crf'], 14)
+        # Both Stage 1 and Stage 2 guiders chain First (idx 0) -> Middle -> Last (idx -1) guides.
+        self.assertEqual(graph['studio_first_guide']['inputs']['frame_idx'], 0)
+        self.assertEqual(graph['studio_middle_guide']['inputs']['positive'], ['studio_first_guide', 0])
+        self.assertEqual(graph['studio_last_guide']['inputs']['positive'], ['studio_middle_guide', 0])
+        self.assertEqual(graph['studio_last_guide']['inputs']['frame_idx'], -1)
+        self.assertEqual(graph['126']['inputs']['conditioning'], ['studio_last_guide', 0])
+        self.assertEqual(graph['188']['inputs']['conditioning'], ['studio_last_guide_stage2', 0])
+        self.assertEqual(graph['studio_first_guide_stage2']['inputs']['latent'], ['187', 0])
+        self.assertEqual(graph['studio_middle_guide_stage2']['inputs']['latent'], ['187', 0])
+        self.assertEqual(graph['studio_last_guide_stage2']['inputs']['latent'], ['187', 0])
 
 
 if __name__ == '__main__':

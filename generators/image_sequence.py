@@ -34,8 +34,7 @@ def estrai_prompt_sequenza(testo_multiline):
 
 
 def compila_solo_testo_sequenza(idea_utente, m_vlm, num_scatti=5, sugg_sequenza="-", preserva_catalogo=True):
-    comfyui_manager.vlm_interrotto = False
-    comfyui_manager.generazione_attiva = True
+    comfyui_manager.start_generation()
     dl = lingua.ottieni_dizionario_lingua(sessione.carica_ultima_sessione().get("lingua_selezionata", "IT"))
     original = idea_utente or ""
     try:
@@ -96,8 +95,7 @@ def genera_sequenza_immagini(
     num_scatti=5,
     sugg_sequenza="-"
 ):
-    comfyui_manager.generazione_attiva = True
-    comfyui_manager.vlm_interrotto = False
+    comfyui_manager.start_generation()
     
     try:
         num_scatti_int = int(num_scatti)

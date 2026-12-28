@@ -29,7 +29,7 @@ def genera_immagine_con_monitor(
     sequenza_num_scatti=5,
     sugg_sequenza="-",
     refine_instructions="",
-    krea2_edit_height=1280,
+    krea2_edit_height="4 MP",
     krea2_edit_lora_strength=0.75
 ):
     l1_n_eff, l1_s_eff, l2_n_eff, l2_s_eff, l3_n_eff, l3_s_eff = workflow_registry.estrai_lora_effettivi(
@@ -75,13 +75,21 @@ def genera_immagine_con_monitor(
         if "edit" in mode_str or "modifica" in mode_str:
             prepara_vlm_per_generazione()
             
-            input_image_path = stato_gen.get("percorso_immagine_selezionata") or s_attiva.get("percorso_immagine_selezionata")
-            if not input_image_path or not os.path.exists(input_image_path):
+            raw_edit_imgs = stato_gen.get("edit_selected_images")
+            if not isinstance(raw_edit_imgs, list) or not raw_edit_imgs:
+                raw_edit_imgs = s_attiva.get("edit_selected_images", [])
+            edit_imgs = [p for p in (raw_edit_imgs or []) if p and os.path.exists(p)][:3]
+            if not edit_imgs:
+                fallback_img = stato_gen.get("percorso_immagine_selezionata") or s_attiva.get("percorso_immagine_selezionata")
+                if fallback_img and os.path.exists(fallback_img):
+                    edit_imgs = [fallback_img]
+            if not edit_imgs:
                 msg_error = dl.get("err_no_source_img_edit", "⚠️ Please upload or select a source image in the gallery first before applying the edit!")
                 yield msg_error, html_galleria_avvio, gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
                 return
-                
-            sessione.salva_sessione({"percorso_immagine_selezionata": input_image_path})
+
+            input_image_path = edit_imgs[0]
+            extra_image_paths = edit_imgs[1:]
             
             edit_prompt_effettivo = (refine_instructions or "").strip()
             if not edit_prompt_effettivo:
@@ -90,14 +98,13 @@ def genera_immagine_con_monitor(
             if not edit_prompt_effettivo:
                 edit_prompt_effettivo = "make high quality enhancements"
                 
-            edit_height_effettiva = int(krea2_edit_height if krea2_edit_height else 1280)
+            edit_height_effettiva = str(krea2_edit_height or "4 MP")
             edit_lora_effettivo = float(krea2_edit_lora_strength if krea2_edit_lora_strength is not None else 0.75)
             edit_grounding_effettivo = int(krea2_edit_grounding_px if krea2_edit_grounding_px else 768)
 
-            if modello_immagine_attivo == "Qwen Image 2.1":
-                log.registra(f"Qwen Image 2.1 Edit: '{edit_prompt_effettivo}' (LoRA: {[(n, s) for n, s in [(l1_n_eff, l1_s_eff), (l2_n_eff, l2_s_eff), (l3_n_eff, l3_s_eff)] if n != '-' and s != 0]})")
-            else:
-                log.registra(f"{modello_immagine_attivo} Edit: '{edit_prompt_effettivo}' ({edit_height_effettiva}px, LoRA: {edit_lora_effettivo}, Grounding: {edit_grounding_effettivo}px)")
+            modello_edit_attivo = modello_immagine_attivo if modello_immagine_attivo in workflow_registry.elenca_modelli_edit_immagine() else "MiniMax H3 Image"
+            active_loras = [(n, s) for n, s in [(l1_n_eff, l1_s_eff), (l2_n_eff, l2_s_eff), (l3_n_eff, l3_s_eff)] if n != "-" and s != 0]
+            log.registra(f"{modello_edit_attivo} Edit ({len(edit_imgs)} img): '{edit_prompt_effettivo}' ({edit_height_effettiva}, Steps: {steps}, LoRA: {active_loras})")
 
             yield dl.get("img_sending_edit_queue", "🔌 Sending edit request to ComfyUI..."), html_galleria_avvio, gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
             
@@ -106,16 +113,17 @@ def genera_immagine_con_monitor(
                 edit_prompt_effettivo, img_seed_mode, img_seed, steps, sampler_name, scheduler,
                 edit_grounding_effettivo, input_image_path, ws_url, dl, sub_dir=config.STUDIO_IMG_SUBDIR,
                 krea2_edit_lora_strength=edit_lora_effettivo,
-                krea2_edit_height=edit_height_effettiva, modello_edit=modello_immagine_attivo,
-                loras=[(l1_n_eff, l1_s_eff), (l2_n_eff, l2_s_eff), (l3_n_eff, l3_s_eff)]
+                krea2_edit_height=edit_height_effettiva, modello_edit=modello_edit_attivo,
+                loras=[(l1_n_eff, l1_s_eff), (l2_n_eff, l2_s_eff), (l3_n_eff, l3_s_eff)],
+                extra_image_paths=extra_image_paths,
             ):
                 if is_done and final_path:
                     edit_output = final_path
                     immagini_generate.append(final_path)
                     seed_attuali.append(seed_pulito)
-                    yield status_msg, compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
+                    yield status_msg, compila_galleria_html(immagini_generate, edit_selected_images=[], edit_mode=True), gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
                 else:
-                    yield status_msg, compila_galleria_html(immagini_generate), gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
+                    yield status_msg, compila_galleria_html(immagini_generate, edit_selected_images=edit_imgs, edit_mode=True), gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
                     
                 if status_msg.startswith(("❌", "⏹", "⏭", "⚠")):
                     return
@@ -123,8 +131,8 @@ def genera_immagine_con_monitor(
             if not edit_output:
                 yield dl["status_edit_missing"], html_galleria_avvio, gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
                 return
-            target_sel = edit_output
-            stato_gen["percorso_immagine_selezionata"] = target_sel
+            # Azzera i numerini temporanei 1/2/3 non appena l'edit è completato
+            stato_gen["edit_selected_images"] = []
             stato_gen["immagini_generate_cumulate"] = immagini_generate
             stato_gen["seed_attuali_cumulati"] = seed_attuali
             stato_gen["gallery_no_sync"] = True
@@ -132,12 +140,12 @@ def genera_immagine_con_monitor(
             sessione.salva_sessione({
                 "immagini_generate_cumulate": stato_gen.get("immagini_generate_cumulate", []),
                 "seed_attuali_cumulati": stato_gen.get("seed_attuali_cumulati", []),
-                "percorso_immagine_selezionata": stato_gen.get("percorso_immagine_selezionata", None)
+                "edit_selected_images": []
             })
             
-            html_fine_classica = compila_galleria_html(immagini_generate, percorso_selezionato=target_sel)
+            html_fine_edit = compila_galleria_html(immagini_generate, edit_selected_images=[], edit_mode=True)
             msg_edit_done = dl.get("edit_success", "✅ Image edit completed successfully!")
-            yield msg_edit_done, html_fine_classica, gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
+            yield msg_edit_done, html_fine_edit, gr.update(), log.ottieni_tutti_i_log(), stato_gen, gr.update(), gr.update()
             return
 
         elif "storyboard" in mode_str:

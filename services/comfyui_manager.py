@@ -1,6 +1,8 @@
 # services/comfyui_manager.py
 
 import os
+import sys
+import types
 import shutil
 import subprocess
 import time
@@ -15,6 +17,7 @@ from urllib.parse import urlparse
 
 from core import config
 from core import log
+from core.execution_state import execution_state
 from services.owned_process import launch_owned_process, close_owned_job
 
 os.environ["PYTHONIOENCODING"] = "utf-8"
@@ -65,33 +68,41 @@ _startup_lock   = threading.Lock()
 
 _avvio_in_corso = False
 
-generazione_attiva = False
-batch_attivo = False
-vlm_interrotto = False
-skip_richiesto = False
-
-progresso_comfyui = {
-    "percentuale": 0,
-    "attivo": False
-}
-_progress_lock = threading.Lock()
-
 _comfyui_online_cached = False
 _status_monitor_thread_started = False
 _status_monitor_lock = threading.Lock()
 
 
 def reset_progresso():
-    with _progress_lock:
-        progresso_comfyui["percentuale"] = 0
-        progresso_comfyui["attivo"] = False
+    execution_state.reset_progress()
 
 
 def get_progresso():
-    with _progress_lock:
-        if progresso_comfyui["attivo"]:
-            return progresso_comfyui["percentuale"]
-        return None
+    return execution_state.get_progress()
+
+
+def start_generation(reset_interrupt=True):
+    return execution_state.start_generation(reset_interrupt=reset_interrupt)
+
+
+def end_generation():
+    execution_state.end_generation()
+
+
+def start_batch():
+    return execution_state.start_batch()
+
+
+def end_batch():
+    execution_state.end_batch()
+
+
+def is_busy():
+    return execution_state.is_busy()
+
+
+def consume_skip():
+    return execution_state.consume_skip()
 
 
 def _estrai_host_e_porta_da_url(url):
@@ -120,13 +131,15 @@ def _monitora_stato_comfyui_loop():
     while True:
         port_active = _porta_in_uso(host, porta)
         if not port_active:
-            _comfyui_online_cached = False
+            online = False
         else:
             try:
                 r = requests.get(config.COMFYUI_URL + "/system_stats", timeout=1.5)
-                _comfyui_online_cached = (r.status_code == 200)
+                online = (r.status_code == 200)
             except Exception:
-                _comfyui_online_cached = False
+                online = False
+        with _status_monitor_lock:
+            _comfyui_online_cached = online
                 
         time.sleep(3.0)
 
@@ -142,9 +155,11 @@ def avvia_monitor_stato_background():
 
 def is_comfyui_running():
     avvia_monitor_stato_background()
-    if (generazione_attiva or batch_attivo) and _comfyui_online_cached:
+    with _status_monitor_lock:
+        online = _comfyui_online_cached
+    if execution_state.is_busy() and online:
         return True
-    return _comfyui_online_cached
+    return online
 
 
 def _termina_comfyui_esistente():
@@ -339,7 +354,6 @@ def _esecuzione_effettiva_avvio():
             pass
 
         def leggi_output():
-            global progresso_comfyui
             process = comfyui_process
             with open(output_log_path, encoding="utf-8", errors="replace") as output_reader:
                 while True:
@@ -353,11 +367,8 @@ def _esecuzione_effettiva_avvio():
                     match = re.search(r'\b(\d{1,3})%', linea)
                     if match:
                         percent = int(match.group(1))
-                        with _progress_lock:
-                            progresso_comfyui["percentuale"] = percent
-                            progresso_comfyui["attivo"] = True
-            with _progress_lock:
-                progresso_comfyui["attivo"] = False
+                        execution_state.set_progress(percent)
+            execution_state.clear_progress()
 
         threading.Thread(target=leggi_output, daemon=True).start()
 
@@ -449,11 +460,7 @@ def interrompi_comfyui():
     Interrompe istantaneamente qualsiasi processo attivo (ComfyUI o LLM/VLM)
     e svuota la coda di esecuzione.
     """
-    global skip_richiesto, generazione_attiva, batch_attivo, vlm_interrotto
-    generazione_attiva = False
-    batch_attivo = False
-    vlm_interrotto = True
-    skip_richiesto = False
+    execution_state.request_stop()
 
     try:
         url_interrupt = config.COMFYUI_URL + "/interrupt"
@@ -473,15 +480,14 @@ def salta_generazione_corrente():
     """
     Sends interrupt signal to ComfyUI to skip ONLY the current generation.
     """
-    global skip_richiesto
     try:
-        skip_richiesto = True
+        execution_state.request_skip()
         url_interrupt = config.COMFYUI_URL + "/interrupt"
         requests.post(url_interrupt, timeout=5)
         log.registra("[SKIP] Sent single interrupt command to ComfyUI to skip current generation.")
         return "⏭️ Current generation skipped."
     except Exception as e:
-        skip_richiesto = False
+        execution_state.clear_skip()
         log.registra(f"Unable to contact ComfyUI for skip: {e}", "WARNING")
         return "⚠️ ComfyUI unreachable."
 
@@ -490,3 +496,43 @@ a_registrazione_uscita = False
 if not a_registrazione_uscita:
     atexit.register(stop_comfyui)
     a_registrazione_uscita = True
+
+
+class _ComfyUIManagerModule(types.ModuleType):
+    """Module proxy that routes legacy flag attributes through ExecutionState."""
+
+    @property
+    def generazione_attiva(self) -> bool:
+        return execution_state.generazione_attiva
+
+    @generazione_attiva.setter
+    def generazione_attiva(self, value: bool) -> None:
+        execution_state.generazione_attiva = value
+
+    @property
+    def batch_attivo(self) -> bool:
+        return execution_state.batch_attivo
+
+    @batch_attivo.setter
+    def batch_attivo(self, value: bool) -> None:
+        execution_state.batch_attivo = value
+
+    @property
+    def vlm_interrotto(self) -> bool:
+        return execution_state.vlm_interrotto
+
+    @vlm_interrotto.setter
+    def vlm_interrotto(self, value: bool) -> None:
+        execution_state.vlm_interrotto = value
+
+    @property
+    def skip_richiesto(self) -> bool:
+        return execution_state.skip_richiesto
+
+    @skip_richiesto.setter
+    def skip_richiesto(self, value: bool) -> None:
+        execution_state.skip_richiesto = value
+
+
+if __name__ in sys.modules:
+    sys.modules[__name__].__class__ = _ComfyUIManagerModule

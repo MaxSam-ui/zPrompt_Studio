@@ -11,9 +11,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = {'zimage':'z_image_turbo_api.json', 'flux2':'flux2_klein_api.json',
-         'krea2':'krea2_turbo_api.json', 'krea2_edit':'krea2_turbo_edit_api.json',
-         'qwen21_edit':'qwen_image_2.1_edit_api.json', 'ltx25':'ltx2.5_api.json'}
+FILES = {'zimage':'z_image_turbo_api.json', 'ideogram46':'ideogram_4.6_api.json',
+         'ideogram46_edit':'ideogram_4.6_edit_api.json',
+         'krea2':'krea2_turbo_api.json', 'minimax_h3_edit':'minimax_h3_edit_api.json',
+         'ltx25':'ltx2.5_api.json'}
 
 
 def load(name, path):
@@ -25,14 +26,45 @@ def load(name, path):
 
 def cases():
     result = []
-    for adapter, suffix in (('zimage','z_image'), ('flux2','flux2'), ('krea2','krea2')):
+    for adapter, suffix in (('zimage','z_image'), ('ideogram46','ideogram46'), ('krea2','krea2')):
         for lora in (False, True):
             loras = dict(l1_n='test.safetensors' if lora else '-',l1_s=0.7,l2_n='-',l2_s=1,l3_n='-',l3_s=1)
             result.append((f'{adapter}_text_{lora}',adapter,'prepara_workflow_'+suffix,dict(prompt_testo='A blue ceramic bowl',larghezza=1024,altezza=768,copie=2,seed_mode='fixed',custom_seed=42,**loras)))
             result.append((f'{adapter}_refine_{lora}',adapter,'prepara_workflow_img2img_'+suffix,dict(input_image_filename='sample.png',prompt_testo='A green ceramic bowl',seed=42,**loras)))
-    result.append(('krea_edit','krea2_edit','prepara_workflow_krea2_edit',dict(input_image_filename='sample.png',prompt_testo='Change the color',steps=8,sampler_name='euler',scheduler='normal',seed=42,grounding_px=768)))
-    for lora in (False,True):
-        result.append((f'qwen_edit_{lora}','qwen21_edit','prepara_workflow_qwen21_edit',dict(input_filename='sample.png',prompt='Change the color',steps=30,sampler_name='euler',scheduler='simple',seed=42,loras=[('test.safetensors',0.7)] if lora else [])))
+    for lora in (False, True):
+        result.append((
+            f'h3_edit_{lora}',
+            'minimax_h3_edit',
+            'prepara_workflow_minimax_h3_edit',
+            dict(
+                input_filename='sample.png',
+                prompt_testo='Edit <Picture 1>: Change the color',
+                steps=6,
+                sampler_name='euler',
+                scheduler='simple',
+                seed=42,
+                width=2048,
+                height=2048,
+                loras=[('test.safetensors', 0.7)] if lora else [],
+            ),
+        ))
+    for lora in (False, True):
+        result.append((
+            f'ideogram46_edit_{lora}',
+            'ideogram46_edit',
+            'prepara_workflow_ideogram46_edit',
+            dict(
+                input_filename='sample.png',
+                prompt_testo='Change the sky to sunset',
+                steps=12,
+                sampler_name='euler',
+                scheduler='ideogram4',
+                seed=42,
+                width=1024,
+                height=1024,
+                loras=[('test.safetensors', 0.7)] if lora else [],
+            ),
+        ))
     for mode in ('text','first','first_last','middle'):
         for lora in (False,True):
             result.append((f'ltx_{mode}_{lora}','ltx25','prepara_workflow_ltx_video',dict(prompt_video='A person walks. Audio: wind.',lv1_n='test.safetensors' if lora else '-',lv1_s=0.7,lv2_n='-',lv2_s=1,lv3_n='-',lv3_s=1,seed_immagine_base=42,solo_testo_video=mode=='text',percorso_immagine_origine='sample.png' if mode!='text' else None,percorso_immagine_destinazione='last.png' if mode in ('first_last','middle') else None,percorso_immagine_intermedia='middle.png' if mode=='middle' else None)))
@@ -124,11 +156,23 @@ class AllProfilesTest(unittest.TestCase):
                 self.assertEqual(actual,expected[case[0]])
 
     def test_capability_rejection(self):
-        path=(self.folder/FILES['qwen21_edit']).with_suffix('.profile.json')
+        path=(self.folder/FILES['minimax_h3_edit']).with_suffix('.profile.json')
         profile=json.loads(path.read_text(encoding='utf-8')); profile['capabilities']['custom_lora']=False
         path.write_text(json.dumps(profile), encoding='utf-8')
-        case=next(c for c in cases() if c[0]=='qwen_edit_True')
+        case=next(c for c in cases() if c[0]=='h3_edit_True')
         with self.assertRaisesRegex(ValueError,'custom_lora'): self.build(case)
+
+    def test_minimax_h3_edit_prompt_prefix_and_antigrain_sigmas(self):
+        case = next(c for c in cases() if c[0] == 'h3_edit_False')
+        args_plain = dict(case[3], prompt_testo='Make the jacket red')
+        graph_6 = self.build((*case[:3], args_plain))
+        self.assertEqual(graph_6['6']['inputs']['prompt'], 'Edit <Picture 1>: Make the jacket red')
+        self.assertEqual(graph_6['10']['class_type'], 'ManualSigmas')
+        args_8 = dict(case[3], steps=8, scheduler='normal')
+        graph_8 = self.build((*case[:3], args_8))
+        self.assertEqual(graph_8['10']['class_type'], 'BasicScheduler')
+        self.assertEqual(graph_8['10']['inputs']['steps'], 8)
+        self.assertEqual(graph_8['10']['inputs']['scheduler'], 'normal')
 
     def test_diagnostics_all_profiles(self):
         for filename in FILES.values():
@@ -137,21 +181,21 @@ class AllProfilesTest(unittest.TestCase):
             self.assertIn(profile['adapter'],FILES)
 
     def test_missing_slots_and_disconnected_prompt_are_rejected(self):
-        path=self.folder/FILES['flux2']; sidecar=path.with_suffix('.profile.json')
+        path=self.folder/FILES['ideogram46']; sidecar=path.with_suffix('.profile.json')
         profile=json.loads(sidecar.read_text(encoding='utf-8')); del profile['nodes']['sampling']
         sidecar.write_text(json.dumps(profile), encoding='utf-8')
-        case=next(c for c in cases() if c[0]=='flux2_text_False')
+        case=next(c for c in cases() if c[0]=='ideogram46_text_False')
         with self.assertRaisesRegex(ValueError,'slots'): self.build(case)
         sidecar.write_bytes((ROOT/'workflows'/sidecar.name).read_bytes())
-        graph=json.loads(path.read_text(encoding='utf-8')); graph['13']['inputs']['positive']='disconnected'; graph['13']['inputs']['negative']='disconnected'
+        graph=json.loads(path.read_text(encoding='utf-8')); graph['6']['inputs']['text']='disconnected'
         path.write_text(json.dumps(graph), encoding='utf-8')
         with self.assertRaisesRegex(ValueError,'disconnected'): self.build(case)
 
     def test_extra_nodes_survive_reserved_id_collisions(self):
-        path=self.folder/FILES['flux2']; graph=json.loads(path.read_text(encoding='utf-8'))
+        path=self.folder/FILES['ideogram46']; graph=json.loads(path.read_text(encoding='utf-8'))
         graph['90']={'class_type':'Text','inputs':{'text':'User node'}}
         path.write_text(json.dumps(graph), encoding='utf-8')
-        case=next(c for c in cases() if c[0]=='flux2_refine_False')
+        case=next(c for c in cases() if c[0]=='ideogram46_refine_False')
         result=self.build(case)
         self.assertEqual(result['90']['inputs']['text'],'User node')
         self.assertEqual(result['studio_90']['class_type'],'LoadImage')

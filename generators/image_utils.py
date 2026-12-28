@@ -87,8 +87,8 @@ def invia_prompt_a_coda_comfyui(
     prompt_sanitizzato = sanitizza_prompt_vlm(prompt)
     file_wf = workflow_registry.risolvi_percorso_json_immagine(modello_immagine_attivo)
 
-    if modello_immagine_attivo == "Flux.2 Klein":
-        wf = workflow.prepara_workflow_flux2(
+    if modello_immagine_attivo == "Ideogram 4.6":
+        wf = workflow.prepara_workflow_ideogram46(
             file_wf, prompt_sanitizzato,
             l1_n, l1_s, l2_n, l2_s, l3_n, l3_s,
             w, h, 1,
@@ -142,7 +142,7 @@ def monitora_e_salva_singolo_task(
     percorso_catturato = None
 
     for event_type, data in stream_webhook_events(prompt_id, ws_url, wf, timeout=float(config.TIMEOUT_COMFY_IMMAGINE)):
-        if not comfyui_manager.generazione_attiva and not comfyui_manager.batch_attivo:
+        if not comfyui_manager.is_busy():
             yield dl.get("batch_status_interrupted", "⏹️ Generation interrupted."), False, None, seed_usato
             return
 
@@ -175,7 +175,7 @@ def monitora_e_salva_singolo_task(
             yield msg_timeout, False, None, seed_usato
             continue
 
-    if not comfyui_manager.generazione_attiva and not comfyui_manager.batch_attivo:
+    if not comfyui_manager.is_busy():
         yield "⏹️ Generation interrupted.", False, None, seed_usato
         return
 
@@ -185,7 +185,7 @@ def monitora_e_salva_singolo_task(
         percorso_generato = recupera_file_generato(prompt_id)
 
     if not percorso_generato:
-        if not comfyui_manager.generazione_attiva and not comfyui_manager.batch_attivo:
+        if not comfyui_manager.is_busy():
             yield "⏹️ Generation interrupted.", False, None, seed_usato
             return
         msg_missing = dl.get("img_err_missing", "❌ Unable to find generated file for copy {copia_idx}.").format(copia_idx=copia_idx+1)
@@ -217,14 +217,14 @@ def monitora_e_salva_singolo_task(
         nome_sorgente_pulito = depura_nome_file_infinito(nome_sorgente)
 
         keywords_generati = {
-            "zimage", "flux2", "flux2k", "krea2", "krea2_edit", "flux",
+            "zimage", "flux2", "flux2k", "krea2", "krea2_edit", "h3_edit", "minimax_edit", "flux",
             "studio_output", "flux2_klein", "flux2_klein_refined",
             "frame_esteso", "frame"
         }
         if nome_sorgente_pulito.lower() in keywords_generati:
             nome_sorgente_pulito = ""
 
-        base_prefix = "flux2" if modello_immagine_attivo == "Flux.2 Klein" else "krea2" if modello_immagine_attivo == "Krea-2 Turbo" else "zimage"
+        base_prefix = "ideogram46" if modello_immagine_attivo == "Ideogram 4.6" else "krea2" if modello_immagine_attivo == "Krea-2 Turbo" else "zimage"
 
         if nome_sorgente_pulito:
             prefisso = f"{nome_sorgente_pulito}_{base_prefix}"
@@ -297,7 +297,8 @@ def esegui_rendering_comfyui_edit(
     prompt, seed_mode, custom_seed, steps, sampler_name, scheduler,
     grounding_px, input_image_path, ws_url, dl, sub_dir="images",
     krea2_edit_lora_strength=0.75,
-    krea2_edit_height=1280, modello_edit="Krea-2 Turbo", loras=None
+    krea2_edit_height="4 MP", modello_edit="MiniMax H3 Image", loras=None,
+    extra_image_paths=None
 ):
     if seed_mode == "fixed" and custom_seed and str(custom_seed).strip():
         try:
@@ -312,43 +313,86 @@ def esegui_rendering_comfyui_edit(
     comfy_input_dir = os.path.abspath(os.path.join(config.COMFYUI_DIR, "ComfyUI", "input"))
     os.makedirs(comfy_input_dir, exist_ok=True)
 
-    edit_prefix = "qwen21_edit" if modello_edit == "Qwen Image 2.1" else "krea2_edit"
-    input_filename = f"{edit_prefix}_input_{time.time_ns()}{os.path.splitext(input_image_path)[1]}"
+    is_ideogram_edit = modello_edit in ("Ideogram 4.6 Edit", "Ideogram 4.6")
+    edit_prefix = "ideogram46_edit" if is_ideogram_edit else "h3_edit"
+    stamp_ns = time.time_ns()
+    input_filename = f"{edit_prefix}_input_{stamp_ns}_1{os.path.splitext(input_image_path)[1]}"
     dest_input_path = os.path.join(comfy_input_dir, input_filename)
+    temp_input_paths = []
+    extra_input_filenames = []
+
+    def _cleanup_temp_inputs():
+        for tp in temp_input_paths:
+            if tp and os.path.exists(tp):
+                try:
+                    os.remove(tp)
+                except Exception:
+                    pass
 
     try:
         shutil.copy2(input_image_path, dest_input_path)
+        temp_input_paths.append(dest_input_path)
+        for idx, extra_p in enumerate((extra_image_paths or [])[:2], start=2):
+            if extra_p and os.path.exists(extra_p):
+                ex_fn = f"{edit_prefix}_input_{stamp_ns}_{idx}{os.path.splitext(extra_p)[1]}"
+                ex_dst = os.path.join(comfy_input_dir, ex_fn)
+                shutil.copy2(extra_p, ex_dst)
+                temp_input_paths.append(ex_dst)
+                extra_input_filenames.append(ex_fn)
     except Exception as e:
+        _cleanup_temp_inputs()
         yield f"❌ Unable to copy source image: {e}", False, None, seed_pulito
         return
 
-    file_path = os.path.abspath(os.path.join(os.path.dirname(config.WF_ZIMAGE_FILE), "krea2_turbo_edit_api.json"))
-    if hasattr(config, "WF_KREA2_EDIT_FILE") and os.path.exists(config.WF_KREA2_EDIT_FILE):
-        file_path = config.WF_KREA2_EDIT_FILE
-
-    try:
-        if modello_edit == "Qwen Image 2.1":
-            file_path = os.path.join(os.path.dirname(config.WF_ZIMAGE_FILE), "qwen_image_2.1_edit_api.json")
-            wf = workflow.prepara_workflow_qwen21_edit(file_path, input_filename, prompt_sanitizzato,
-                                                      steps, sampler_name, scheduler, seed_pulito, loras=loras)
-        else:
-            wf = workflow.prepara_workflow_krea2_edit(
+    if is_ideogram_edit:
+        file_path = os.path.abspath(os.path.join(os.path.dirname(config.WF_ZIMAGE_FILE), "ideogram_4.6_edit_api.json"))
+        if hasattr(config, "WF_IDEOGRAM46_EDIT_FILE") and os.path.exists(config.WF_IDEOGRAM46_EDIT_FILE):
+            file_path = config.WF_IDEOGRAM46_EDIT_FILE
+        ew, eh = workflow.calcola_dimensioni_minimax_edit(input_image_path, min_mp=1.0, max_mp=2.0, multiple=16)
+        if not ew or not eh:
+            ew, eh = 1024, 1024
+        try:
+            wf = workflow.prepara_workflow_ideogram46_edit(
                 file_path, input_filename, prompt_sanitizzato,
-                steps, sampler_name, scheduler, seed_pulito, grounding_px,
-                height=krea2_edit_height, krea2_edit_lora_strength=krea2_edit_lora_strength
+                steps=steps, sampler_name=sampler_name, scheduler=scheduler,
+                seed=seed_pulito, width=ew, height=eh, loras=loras,
+                extra_ref_filenames=extra_input_filenames
             )
-    except Exception as e:
-        yield f"❌ Workflow compilation error: {e}", False, None, seed_pulito
-        if os.path.exists(dest_input_path):
-            try: os.remove(dest_input_path)
-            except: pass
-        return
+        except Exception as e:
+            _cleanup_temp_inputs()
+            yield f"❌ Workflow compilation error: {e}", False, None, seed_pulito
+            return
+    else:
+        file_path = os.path.abspath(os.path.join(os.path.dirname(config.WF_ZIMAGE_FILE), "minimax_h3_edit_api.json"))
+        if hasattr(config, "WF_MINIMAX_EDIT_FILE") and os.path.exists(config.WF_MINIMAX_EDIT_FILE):
+            file_path = config.WF_MINIMAX_EDIT_FILE
+
+        # Risoluzione target in Megapixel (4 MP / 6 MP / 8 MP) preservando aspect ratio
+        mp_str = str(krea2_edit_height or "4 MP")
+        m_mp = re.search(r"(\d+(?:\.\d+)?)\s*MP", mp_str, flags=re.IGNORECASE)
+        if m_mp:
+            target_mp = float(m_mp.group(1))
+        else:
+            p_edit_adv = workflow_registry.ottieni_parametri_avanzati_workflow().get("minimax_h3_edit", {})
+            target_mp = float(p_edit_adv.get("default_min_mp", 4.0))
+
+        ew, eh = workflow.calcola_dimensioni_minimax_edit(input_image_path, min_mp=target_mp)
+
+        try:
+            wf = workflow.prepara_workflow_minimax_h3_edit(
+                file_path, input_filename, prompt_sanitizzato,
+                steps=steps, sampler_name=sampler_name, scheduler=scheduler,
+                seed=seed_pulito, width=ew, height=eh, loras=loras,
+                extra_ref_filenames=extra_input_filenames
+            )
+        except Exception as e:
+            _cleanup_temp_inputs()
+            yield f"❌ Workflow compilation error: {e}", False, None, seed_pulito
+            return
 
     if wf is None:
+        _cleanup_temp_inputs()
         yield dl.get("comfy_offline", "❌ ComfyUI Offline"), False, None, seed_pulito
-        if os.path.exists(dest_input_path):
-            try: os.remove(dest_input_path)
-            except: pass
         return
 
     percorso_catturato = None
@@ -363,32 +407,24 @@ def esegui_rendering_comfyui_edit(
                 except Exception:
                     dettaglio_err = resp.text
                 yield f"❌ ComfyUI Error ({resp.status_code}): {dettaglio_err}", False, None, seed_pulito
-                if os.path.exists(dest_input_path):
-                    try: os.remove(dest_input_path)
-                    except: pass
+                _cleanup_temp_inputs()
                 return
             prompt_id = resp.json()["prompt_id"]
         except Exception as e:
             yield f"❌ Submission failed: {e}", False, None, seed_pulito
-            if os.path.exists(dest_input_path):
-                try: os.remove(dest_input_path)
-                except: pass
+            _cleanup_temp_inputs()
             return
 
         is_stale_interrupt = False
         for event_type, data in stream_webhook_events(prompt_id, ws_url, wf, timeout=float(config.TIMEOUT_COMFY_IMMAGINE)):
             if not comfyui_manager.generazione_attiva:
                 yield dl.get("batch_status_interrupted", "⏹️ Generation interrupted."), False, None, seed_pulito
-                if os.path.exists(dest_input_path):
-                    try: os.remove(dest_input_path)
-                    except: pass
+                _cleanup_temp_inputs()
                 return
 
             if event_type == 'skip':
                 yield dl["status_skip_user"], False, None, seed_pulito
-                if os.path.exists(dest_input_path):
-                    try: os.remove(dest_input_path)
-                    except: pass
+                _cleanup_temp_inputs()
                 return
             elif event_type == 'stale_interrupt':
                 is_stale_interrupt = True
@@ -407,9 +443,7 @@ def esegui_rendering_comfyui_edit(
                 break
             elif event_type == 'error':
                 yield dl["status_edit_error"], False, None, seed_pulito
-                if os.path.exists(dest_input_path):
-                    try: os.remove(dest_input_path)
-                    except: pass
+                _cleanup_temp_inputs()
                 return
             elif event_type == 'timeout':
                 yield "⏳ Timeout waiting for ComfyUI for image edit.", False, None, seed_pulito
@@ -428,11 +462,9 @@ def esegui_rendering_comfyui_edit(
         percorso_generato = recupera_file_generato(prompt_id)
 
     if not percorso_generato:
-        stopped = not comfyui_manager.generazione_attiva and not comfyui_manager.batch_attivo
+        stopped = not comfyui_manager.is_busy()
         yield (dl["batch_status_interrupted"] if stopped else dl["status_edit_missing"]), False, None, seed_pulito
-        if os.path.exists(dest_input_path):
-            try: os.remove(dest_input_path)
-            except: pass
+        _cleanup_temp_inputs()
         return
 
     if percorso_generato:
@@ -447,7 +479,7 @@ def esegui_rendering_comfyui_edit(
         nome_sorgente_pulito = depura_nome_file_infinito(nome_sorgente)
 
         keywords_generati = {
-            "zimage", "flux2", "flux2k", "krea2", "krea2_edit", "flux",
+            "zimage", "flux2", "flux2k", "krea2", "krea2_edit", "h3_edit", "minimax_edit", "flux",
             "studio_output", "flux2_klein", "flux2_klein_refined",
             "frame_esteso", "frame"
         }
@@ -478,8 +510,4 @@ def esegui_rendering_comfyui_edit(
         else:
             yield dl["status_edit_transfer"], False, None, seed_pulito
 
-    if os.path.exists(dest_input_path):
-        try:
-            os.remove(dest_input_path)
-        except:
-            pass
+    _cleanup_temp_inputs()

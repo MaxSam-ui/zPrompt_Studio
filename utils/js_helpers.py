@@ -110,6 +110,7 @@ def genera_script_inizializzazione():
             
             document.addEventListener('click', function(e) {
                 const btnRemoveVideoFrame = e.target.closest('.video-strip-btn-remove');
+                const btnEditNum = e.target.closest('.gallery-item-btn-edit-num');
                 const btnFrameF = e.target.closest('.gallery-item-btn-frame-f');
                 const btnFrameL = e.target.closest('.gallery-item-btn-frame-l');
                 const btnDeleteImg = e.target.closest('.gallery-item-btn-delete');
@@ -227,7 +228,7 @@ def genera_script_inizializzazione():
                         const modalImg = document.getElementById('gallery-lightbox-img');
                         if (modalImg) modalImg.setAttribute('src', window._lightbox_src_list[window._lightbox_current_idx]);
                     }
-                } else if (thumbnailImg) {
+                } else if (btnEditNum) { e.preventDefault(); e.stopPropagation(); const idx = btnEditNum.getAttribute('data-idx'); const trigger = document.querySelector('#hidden-gallery-trigger textarea, #hidden-gallery-trigger input'); if (trigger) { trigger.value = 'SELECT_' + idx + '_' + Date.now(); trigger.dispatchEvent(new Event('input', { bubbles: true })); } } else if (thumbnailImg) {
                     e.preventDefault();
                     e.stopPropagation();
                     const idx = thumbnailImg.getAttribute('data-idx');

@@ -59,10 +59,10 @@ def collega_funzioni_sessione(t1, t2, t3, t4, t5, num_lora_img, num_lora_vid, d)
         def scan():
             s_attiva = sessione.carica_ultima_sessione()
             modello = s_attiva.get("modello_immagine_attivo", "Z-Image Turbo")
-            if modello == "Qwen Image 2.1":
+            if modello in ("MiniMax H3 Image", "Ideogram 4.6 Edit"):
                 return workflow_registry.ottieni_lora_disponibili_immagine(modello)
-            if modello == "Flux.2 Klein":
-                choices = ["-"] + config.elenca_lora(config.ottieni_lora_flux2_dir())
+            if modello == "Ideogram 4.6":
+                choices = ["-"] + config.elenca_lora(config.ottieni_lora_ideogram_dir())
             elif modello == "Krea-2 Turbo":
                 choices = ["-"] + config.elenca_lora(config.ottieni_lora_krea2_dir())
             else:
@@ -77,8 +77,8 @@ def collega_funzioni_sessione(t1, t2, t3, t4, t5, num_lora_img, num_lora_vid, d)
         def scan():
             s_attiva = sessione.carica_ultima_sessione()
             modello = s_attiva.get("modello_immagine_attivo_batch", "Z-Image Turbo")
-            if modello == "Flux.2 Klein":
-                choices = ["-"] + config.elenca_lora(config.ottieni_lora_flux2_dir())
+            if modello == "Ideogram 4.6":
+                choices = ["-"] + config.elenca_lora(config.ottieni_lora_ideogram_dir())
             elif modello == "Krea-2 Turbo":
                 choices = ["-"] + config.elenca_lora(config.ottieni_lora_krea2_dir())
             else:
@@ -171,33 +171,42 @@ def collega_funzioni_sessione(t1, t2, t3, t4, t5, num_lora_img, num_lora_vid, d)
 
     # TAB 2: RENDERING SESSION PERSISTENCE
     def salva_lora1_dinamico(nome, forza, modello):
-        if modello == "Qwen Image 2.1":
-            sessione.salva_sessione({"lora1_name_qwen21_edit": nome, "lora1_str_qwen21_edit": forza})
+        if modello == "MiniMax H3 Image":
+            sessione.salva_sessione({"lora1_name_minimax_edit": nome, "lora1_str_minimax_edit": forza})
             return
-        if modello == "Flux.2 Klein":
-            sessione.salva_sessione({"lora1_name_flux2": nome, "lora1_str_flux2": forza, "lora1_name": nome, "lora1_str": forza})
+        if modello == "Ideogram 4.6 Edit":
+            sessione.salva_sessione({"lora1_name_ideogram46_edit": nome, "lora1_str_ideogram46_edit": forza})
+            return
+        if modello == "Ideogram 4.6":
+            sessione.salva_sessione({"lora1_name_ideogram46": nome, "lora1_str_ideogram46": forza, "lora1_name": nome, "lora1_str": forza})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"lora1_name_krea2": nome, "lora1_str_krea2": forza, "lora1_name": nome, "lora1_str": forza})
         else:
             sessione.salva_sessione({"lora1_name_zimage": nome, "lora1_str_zimage": forza, "lora1_name": nome, "lora1_str": forza})
 
     def salva_lora2_dinamico(nome, forza, modello):
-        if modello == "Qwen Image 2.1":
-            sessione.salva_sessione({"lora2_name_qwen21_edit": nome, "lora2_str_qwen21_edit": forza})
+        if modello == "MiniMax H3 Image":
+            sessione.salva_sessione({"lora2_name_minimax_edit": nome, "lora2_str_minimax_edit": forza})
             return
-        if modello == "Flux.2 Klein":
-            sessione.salva_sessione({"lora2_name_flux2": nome, "lora2_str_flux2": forza, "lora2_name": nome, "lora2_str": forza})
+        if modello == "Ideogram 4.6 Edit":
+            sessione.salva_sessione({"lora2_name_ideogram46_edit": nome, "lora2_str_ideogram46_edit": forza})
+            return
+        if modello == "Ideogram 4.6":
+            sessione.salva_sessione({"lora2_name_ideogram46": nome, "lora2_str_ideogram46": forza, "lora2_name": nome, "lora2_str": forza})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"lora2_name_krea2": nome, "lora2_str_krea2": forza, "lora2_name": nome, "lora2_str": forza})
         else:
             sessione.salva_sessione({"lora2_name_zimage": nome, "lora2_str_zimage": forza, "lora2_name": nome, "lora2_str": forza})
 
     def salva_lora3_dinamico(nome, forza, modello):
-        if modello == "Qwen Image 2.1":
-            sessione.salva_sessione({"lora3_name_qwen21_edit": nome, "lora3_str_qwen21_edit": forza})
+        if modello == "MiniMax H3 Image":
+            sessione.salva_sessione({"lora3_name_minimax_edit": nome, "lora3_str_minimax_edit": forza})
             return
-        if modello == "Flux.2 Klein":
-            sessione.salva_sessione({"lora3_name_flux2": nome, "lora3_str_flux2": forza, "lora3_name": nome, "lora3_str": forza})
+        if modello == "Ideogram 4.6 Edit":
+            sessione.salva_sessione({"lora3_name_ideogram46_edit": nome, "lora3_str_ideogram46_edit": forza})
+            return
+        if modello == "Ideogram 4.6":
+            sessione.salva_sessione({"lora3_name_ideogram46": nome, "lora3_str_ideogram46": forza, "lora3_name": nome, "lora3_str": forza})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"lora3_name_krea2": nome, "lora3_str_krea2": forza, "lora3_name": nome, "lora3_str": forza})
         else:
@@ -205,10 +214,12 @@ def collega_funzioni_sessione(t1, t2, t3, t4, t5, num_lora_img, num_lora_vid, d)
 
     def salva_steps_dinamico(steps, modello, mode):
         mode_str = str(mode).lower()
-        if "edit" in mode_str or "modifica" in mode_str:
-            sessione.salva_sessione({("steps_qwen21_edit" if modello == "Qwen Image 2.1" else "steps_krea2_edit"): steps})
-        elif modello == "Flux.2 Klein":
-            sessione.salva_sessione({"steps_flux2": steps, "steps": steps})
+        if modello == "Ideogram 4.6 Edit":
+            sessione.salva_sessione({"steps_ideogram46_edit": steps})
+        elif "edit" in mode_str or "modifica" in mode_str or modello == "MiniMax H3 Image":
+            sessione.salva_sessione({"steps_minimax_edit": steps})
+        elif modello == "Ideogram 4.6":
+            sessione.salva_sessione({"steps_ideogram46": steps, "steps": steps})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"steps_krea2": steps, "steps": steps})
         else:
@@ -216,10 +227,12 @@ def collega_funzioni_sessione(t1, t2, t3, t4, t5, num_lora_img, num_lora_vid, d)
 
     def salva_sampler_dinamico(sampler, modello, mode):
         mode_str = str(mode).lower()
-        if "edit" in mode_str or "modifica" in mode_str:
-            sessione.salva_sessione({("sampler_qwen21_edit" if modello == "Qwen Image 2.1" else "sampler_krea2_edit"): sampler})
-        elif modello == "Flux.2 Klein":
-            sessione.salva_sessione({"sampler_flux2": sampler, "sampler_name": sampler})
+        if modello == "Ideogram 4.6 Edit":
+            sessione.salva_sessione({"sampler_ideogram46_edit": sampler})
+        elif "edit" in mode_str or "modifica" in mode_str or modello == "MiniMax H3 Image":
+            sessione.salva_sessione({"sampler_minimax_edit": sampler})
+        elif modello == "Ideogram 4.6":
+            sessione.salva_sessione({"sampler_ideogram46": sampler, "sampler_name": sampler})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"sampler_krea2": sampler, "sampler_name": sampler})
         else:
@@ -227,10 +240,12 @@ def collega_funzioni_sessione(t1, t2, t3, t4, t5, num_lora_img, num_lora_vid, d)
 
     def salva_scheduler_dinamico(scheduler, modello, mode):
         mode_str = str(mode).lower()
-        if "edit" in mode_str or "modifica" in mode_str:
-            sessione.salva_sessione({("scheduler_qwen21_edit" if modello == "Qwen Image 2.1" else "scheduler_krea2_edit"): scheduler})
-        elif modello == "Flux.2 Klein":
-            sessione.salva_sessione({"scheduler_flux2": scheduler, "scheduler": scheduler})
+        if modello == "Ideogram 4.6 Edit":
+            sessione.salva_sessione({"scheduler_ideogram46_edit": scheduler})
+        elif "edit" in mode_str or "modifica" in mode_str or modello == "MiniMax H3 Image":
+            sessione.salva_sessione({"scheduler_minimax_edit": scheduler})
+        elif modello == "Ideogram 4.6":
+            sessione.salva_sessione({"scheduler_ideogram46": scheduler, "scheduler": scheduler})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"scheduler_krea2": scheduler, "scheduler": scheduler})
         else:
@@ -324,24 +339,24 @@ def collega_funzioni_sessione(t1, t2, t3, t4, t5, num_lora_img, num_lora_vid, d)
 
     # TAB 4: BATCH SESSION PERSISTENCE
     def salva_lora1_dinamico_batch(nome, forza, modello):
-        if modello == "Flux.2 Klein":
-            sessione.salva_sessione({"lora1_name_flux2_batch": nome, "lora1_str_flux2_batch": forza, "lora_batch1_name": nome, "lora_batch1_str": forza})
+        if modello == "Ideogram 4.6":
+            sessione.salva_sessione({"lora1_name_ideogram46_batch": nome, "lora1_str_ideogram46_batch": forza, "lora_batch1_name": nome, "lora_batch1_str": forza})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"lora1_name_krea2_batch": nome, "lora1_str_krea2_batch": forza, "lora_batch1_name": nome, "lora_batch1_str": forza})
         else:
             sessione.salva_sessione({"lora1_name_zimage_batch": nome, "lora1_str_zimage_batch": forza, "lora_batch1_name": nome, "lora_batch1_str": forza})
 
     def salva_lora2_dinamico_batch(nome, forza, modello):
-        if modello == "Flux.2 Klein":
-            sessione.salva_sessione({"lora2_name_flux2_batch": nome, "lora2_str_flux2_batch": forza, "lora_batch2_name": nome, "lora_batch2_str": forza})
+        if modello == "Ideogram 4.6":
+            sessione.salva_sessione({"lora2_name_ideogram46_batch": nome, "lora2_str_ideogram46_batch": forza, "lora_batch2_name": nome, "lora_batch2_str": forza})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"lora2_name_krea2_batch": nome, "lora2_str_krea2_batch": forza, "lora_batch2_name": nome, "lora_batch2_str": forza})
         else:
             sessione.salva_sessione({"lora2_name_zimage_batch": nome, "lora2_str_zimage_batch": forza, "lora_batch2_name": nome, "lora_batch2_str": forza})
 
     def salva_lora3_dinamico_batch(nome, forza, modello):
-        if modello == "Flux.2 Klein":
-            sessione.salva_sessione({"lora3_name_flux2_batch": nome, "lora3_str_flux2_batch": forza, "lora_batch3_name": nome, "lora_batch3_str": forza})
+        if modello == "Ideogram 4.6":
+            sessione.salva_sessione({"lora3_name_ideogram46_batch": nome, "lora3_str_ideogram46_batch": forza, "lora_batch3_name": nome, "lora_batch3_str": forza})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"lora3_name_krea2_batch": nome, "lora3_str_krea2_batch": forza, "lora_batch3_name": nome, "lora_batch3_str": forza})
         else:
@@ -360,24 +375,24 @@ def collega_funzioni_sessione(t1, t2, t3, t4, t5, num_lora_img, num_lora_vid, d)
         _salva_comp(t4["lora3_str"], salva_lora3_dinamico_batch, inputs=[t4["lora3_name"], t4["lora3_str"], t4["dropdown_image_model_batch"]])
 
     def salva_steps_dinamico_batch(steps, modello):
-        if modello == "Flux.2 Klein":
-            sessione.salva_sessione({"steps_flux2_batch": steps, "steps_batch": steps})
+        if modello == "Ideogram 4.6":
+            sessione.salva_sessione({"steps_ideogram46_batch": steps, "steps_batch": steps})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"steps_krea2_batch": steps, "steps_batch": steps})
         else:
             sessione.salva_sessione({"steps_zimage_batch": steps, "steps_batch": steps})
 
     def salva_sampler_dinamico_batch(sampler, modello):
-        if modello == "Flux.2 Klein":
-            sessione.salva_sessione({"sampler_flux2_batch": sampler, "sampler_batch": sampler})
+        if modello == "Ideogram 4.6":
+            sessione.salva_sessione({"sampler_ideogram46_batch": sampler, "sampler_batch": sampler})
         elif modello == "Krea-2 Turbo":
             sessione.salva_sessione({"sampler_krea2_batch": sampler, "sampler_batch": sampler})
         else:
             sessione.salva_sessione({"sampler_zimage_batch": sampler, "sampler_batch": sampler})
 
     def salva_scheduler_dinamico_batch(scheduler, modello):
-        if modello == "Flux.2 Klein":
-            sessione.salva_sessione({"scheduler_flux2_batch": scheduler, "scheduler_batch": scheduler})
+        if modello == "Ideogram 4.6":
+            sessione.salva_sessione({"scheduler_ideogram46_batch": scheduler, "scheduler_batch": scheduler})
         elif modello == "Krea-2 Turbo": 
             sessione.salva_sessione({"scheduler_krea2_batch": scheduler, "scheduler_batch": scheduler})
         else:

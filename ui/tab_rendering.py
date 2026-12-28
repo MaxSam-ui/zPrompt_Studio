@@ -32,24 +32,34 @@ def crea_tab_rendering(
                 mode_iniziale = s.get("generation_mode", "Classica (1 Immagine)")
                 is_edit_iniziale = (mode_iniziale == "Modifica Immagine (Edit)")
 
+                valid_edit_models = workflow_registry.elenca_modelli_edit_immagine()
+                valid_gen_models = workflow_registry.elenca_modelli_immagine()
                 modello_attuale = s.get("modello_immagine_attivo", "Z-Image Turbo")
-                if is_edit_iniziale and modello_attuale not in ("Krea-2 Turbo", "Qwen Image 2.1"):
-                    modello_attuale = "Krea-2 Turbo"
-                elif not is_edit_iniziale and modello_attuale == "Qwen Image 2.1":
-                    modello_attuale = "Z-Image Turbo"
+                if is_edit_iniziale:
+                    if modello_attuale not in valid_edit_models:
+                        modello_attuale = valid_edit_models[0]
+                elif modello_attuale not in valid_gen_models:
+                    modello_attuale = s.get("ultimo_modello_generazione", "Z-Image Turbo")
+                    if modello_attuale not in valid_gen_models:
+                        modello_attuale = "Z-Image Turbo"
 
                 scelte_lora_init = workflow_registry.ottieni_lora_disponibili_immagine(modello_attuale)
 
-                if modello_attuale == "Qwen Image 2.1":
-                    lora1_key, lora2_key, lora3_key = "lora1_name_qwen21_edit", "lora2_name_qwen21_edit", "lora3_name_qwen21_edit"
-                    lora1_str_init = s.get("lora1_str_qwen21_edit", 1.0)
-                    lora2_str_init = s.get("lora2_str_qwen21_edit", 1.0)
-                    lora3_str_init = s.get("lora3_str_qwen21_edit", 1.0)
-                elif modello_attuale == "Flux.2 Klein":
-                    lora1_key, lora2_key, lora3_key = "lora1_name_flux2", "lora2_name_flux2", "lora3_name_flux2"
-                    lora1_str_init = s.get("lora1_str_flux2") if s.get("lora1_str_flux2") is not None else s.get("lora1_str", 1.0)
-                    lora2_str_init = s.get("lora2_str_flux2") if s.get("lora2_str_flux2") is not None else s.get("lora2_str", 1.0)
-                    lora3_str_init = s.get("lora3_str_flux2") if s.get("lora3_str_flux2") is not None else s.get("lora3_str", 1.0)
+                if modello_attuale == "MiniMax H3 Image":
+                    lora1_key, lora2_key, lora3_key = "lora1_name_minimax_edit", "lora2_name_minimax_edit", "lora3_name_minimax_edit"
+                    lora1_str_init = s.get("lora1_str_minimax_edit", 1.0)
+                    lora2_str_init = s.get("lora2_str_minimax_edit", 1.0)
+                    lora3_str_init = s.get("lora3_str_minimax_edit", 1.0)
+                elif modello_attuale == "Ideogram 4.6 Edit":
+                    lora1_key, lora2_key, lora3_key = "lora1_name_ideogram46_edit", "lora2_name_ideogram46_edit", "lora3_name_ideogram46_edit"
+                    lora1_str_init = s.get("lora1_str_ideogram46_edit", 1.0)
+                    lora2_str_init = s.get("lora2_str_ideogram46_edit", 1.0)
+                    lora3_str_init = s.get("lora3_str_ideogram46_edit", 1.0)
+                elif modello_attuale == "Ideogram 4.6":
+                    lora1_key, lora2_key, lora3_key = "lora1_name_ideogram46", "lora2_name_ideogram46", "lora3_name_ideogram46"
+                    lora1_str_init = s.get("lora1_str_ideogram46") if s.get("lora1_str_ideogram46") is not None else s.get("lora1_str", 1.0)
+                    lora2_str_init = s.get("lora2_str_ideogram46") if s.get("lora2_str_ideogram46") is not None else s.get("lora2_str", 1.0)
+                    lora3_str_init = s.get("lora3_str_ideogram46") if s.get("lora3_str_ideogram46") is not None else s.get("lora3_str", 1.0)
                 elif modello_attuale == "Krea-2 Turbo":
                     lora1_key, lora2_key, lora3_key = "lora1_name_krea2", "lora2_name_krea2", "lora3_name_krea2"
                     lora1_str_init = s.get("lora1_str_krea2") if s.get("lora1_str_krea2") is not None else s.get("lora1_str", 1.0)
@@ -70,7 +80,7 @@ def crea_tab_rendering(
                 lora3_val = workflow_registry.normalizza_lora_per_scelte(lora3_raw, scelte_lora_init)
 
                 with gr.Row():
-                    choices_modelli = ["Krea-2 Turbo", "Qwen Image 2.1"] if is_edit_iniziale else ["Z-Image Turbo", "Flux.2 Klein", "Krea-2 Turbo"]
+                    choices_modelli = valid_edit_models if is_edit_iniziale else valid_gen_models
                     dropdown_image_model = gr.Dropdown(
                         choices=choices_modelli, value=modello_attuale,
                         label=d.get("modello_immagine_label", "🎨 Modello Immagine"),
@@ -136,7 +146,7 @@ def crea_tab_rendering(
                     value=int(s.get("krea2_edit_grounding_px", 768)),
                     label=d.get("grounding_resolution_label", "🎯 Risoluzione Grounding (Edit)"),
                     info=d.get("grounding_resolution_info", "Definisce l'area di precisione per la modifica dell'immagine di origine."),
-                    visible=is_edit_mode and modello_attuale != "Qwen Image 2.1", scale=1
+                    visible=False, scale=1
                 )
 
                 with gr.Row(elem_id="rendering-actions"):

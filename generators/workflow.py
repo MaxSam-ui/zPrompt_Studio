@@ -1,8 +1,10 @@
 # generators/workflow.py
 
 import json
+import math
 import os
 import random
+import re
 from core import config, log
 from core.workflow_registry import ottieni_parametri_avanzati_workflow
 
@@ -21,7 +23,7 @@ NODO_SAVE_IMAGE = "9"
 
 
 def valida_workflow(wf, tipo="zimage"):
-    if tipo in ["krea2_edit", "krea2", "flux2"]:
+    if tipo in ["minimax_h3_edit", "krea2", "ideogram46", "ideogram46_edit"]:
         return []
     errori = []
     nodi_richiesti = [NODO_UNET, NODO_CLIP, NODO_VAE, NODO_PROMPT]
@@ -92,9 +94,8 @@ def _applica_lora_cascata(wf, dati_lora, tipo_modello="zimage"):
     if not lora_attivi:
         if tipo_modello == "zimage":
             if "10" in wf: wf["10"]["inputs"]["model"] = [NODO_UNET, 0]
-        elif tipo_modello == "flux2":
-            if "13" in wf: wf["13"]["inputs"]["model"] = [NODO_UNET, 0]
-            if NODO_PROMPT in wf: wf[NODO_PROMPT]["inputs"]["clip"] = [NODO_CLIP, 0]
+        elif tipo_modello in ("ideogram46", "ideogram46_edit"):
+            if "8" in wf: wf["8"]["inputs"]["model"] = [NODO_UNET, 0]
         elif tipo_modello == "krea2":
             source_m = ["11", 0] if "11" in wf else [NODO_UNET, 0]
             if NODO_SAMPLER in wf: wf[NODO_SAMPLER]["inputs"]["model"] = source_m
@@ -104,7 +105,7 @@ def _applica_lora_cascata(wf, dati_lora, tipo_modello="zimage"):
 
     primo_id, primo_nome, primo_forza = lora_attivi[0]
     
-    if tipo_modello == "zimage":
+    if tipo_modello in ("zimage", "ideogram46", "ideogram46_edit"):
         wf[primo_id] = {
             "class_type": "LoraLoaderModelOnly", 
             "inputs": {
@@ -132,7 +133,7 @@ def _applica_lora_cascata(wf, dati_lora, tipo_modello="zimage"):
         nodo_id, name, strength = lora_attivi[i]
         precedente_id = lora_attivi[i-1][0]
         
-        if tipo_modello == "zimage":
+        if tipo_modello in ("zimage", "ideogram46", "ideogram46_edit"):
             wf[nodo_id] = {
                 "class_type": "LoraLoaderModelOnly", 
                 "inputs": {
@@ -159,9 +160,8 @@ def _applica_lora_cascata(wf, dati_lora, tipo_modello="zimage"):
     
     if tipo_modello == "zimage":
         if "10" in wf: wf["10"]["inputs"]["model"] = [ultimo_id, 0]
-    elif tipo_modello == "flux2":
-        if "13" in wf: wf["13"]["inputs"]["model"] = [ultimo_id, 0]
-        if NODO_PROMPT in wf: wf[NODO_PROMPT]["inputs"]["clip"] = [ultimo_id, 1]
+    elif tipo_modello in ("ideogram46", "ideogram46_edit"):
+        if "8" in wf: wf["8"]["inputs"]["model"] = [ultimo_id, 0]
     elif tipo_modello == "krea2":
         if NODO_SAMPLER in wf: wf[NODO_SAMPLER]["inputs"]["model"] = [ultimo_id, 0]
         if "10" in wf: wf["10"]["inputs"]["model"] = [ultimo_id, 0]
@@ -280,101 +280,259 @@ def prepara_workflow_img2img_z_image(file_path, input_image_filename, prompt_tes
     return binding.finish(wf)
 
 
-def prepara_workflow_flux2(file_path, prompt_testo, l1_n, l1_s, l2_n, l2_s, l3_n, l3_s, larghezza, altezza, copie, steps=4, sampler_name="euler", scheduler="sgm_uniform", hires_steps=13, hires_denoise=0.3, seed_mode="randomize", custom_seed=None):
+def _arrotonda_multiplo(valore, multiplo=16, minimo=256):
+    return max(minimo, int(round(int(valore) / multiplo)) * multiplo)
+
+
+def _normalizza_sampler_ideogram46(sampler_name):
+    s = str(sampler_name or "euler").lower()
+    if "uni" in s:
+        return "uni_pc"
+    if "heun" in s:
+        return "heun"
+    if "dpm" in s:
+        return "dpmpp_2m"
+    return "euler"
+
+
+def prepara_workflow_ideogram46(
+    file_path, prompt_testo, l1_n, l1_s, l2_n, l2_s, l3_n, l3_s,
+    larghezza, altezza, copie, steps=12, sampler_name="euler",
+    scheduler="ideogram4", hires_steps=13, hires_denoise=0.3,
+    seed_mode="randomize", custom_seed=None
+):
+    """Prepara il workflow Ideogram 4.6 Text-to-Image (Magic Prompt LoRA + Ideogram4Scheduler)."""
     with open(file_path, 'r', encoding='utf-8') as f:
         wf = json.load(f)
     from core.workflow_profiles import prepare_profile_graph
-    wf, binding = prepare_profile_graph(file_path, wf, 'flux2', 'text_to_image', loras=[(l1_n,l1_s),(l2_n,l2_s),(l3_n,l3_s)])
-    if valida_workflow(wf, "flux2"): return None
+    wf, binding = prepare_profile_graph(
+        file_path, wf, 'ideogram46', 'text_to_image',
+        loras=[(l1_n, l1_s), (l2_n, l2_s), (l3_n, l3_s)]
+    )
+    if valida_workflow(wf, "ideogram46"):
+        return None
 
-    p_adv = ottieni_parametri_avanzati_workflow().get("flux2", {})
-    cfg_val = p_adv.get("default_cfg", 1.0)
-    
-    _imposta_risoluzione_standard(wf, larghezza, altezza, copie)
+    p_adv = ottieni_parametri_avanzati_workflow().get("ideogram46", {})
+    w_eff = _arrotonda_multiplo(larghezza, multiplo=16, minimo=256)
+    h_eff = _arrotonda_multiplo(altezza, multiplo=16, minimo=256)
+
     from utils.prompt_aspect import align_prompt_aspect
-    prompt_testo = align_prompt_aspect(prompt_testo, larghezza, altezza)
-    _imposta_prompt_standard(wf, prompt_testo)
+    prompt_testo = align_prompt_aspect(prompt_testo, w_eff, h_eff)
 
-    if "13" in wf:
-        wf["13"]["inputs"]["cfg"] = cfg_val
-    
+    nuovo_seed = (
+        int(str(custom_seed).strip())
+        if (seed_mode == "fixed" and custom_seed is not None and str(custom_seed).strip() != "")
+        else random.randint(1000000000000, 9999999999999)
+    )
+
+    if "5" in wf:
+        wf["5"]["inputs"]["prompt"] = prompt_testo
+        wf["5"]["inputs"]["seed"] = nuovo_seed
+        wf["5"]["inputs"]["temperature"] = float(p_adv.get("magic_temperature", 0.7))
+        wf["5"]["inputs"]["top_k"] = int(p_adv.get("magic_top_k", 20))
+        wf["5"]["inputs"]["top_p"] = float(p_adv.get("magic_top_p", 0.8))
+
+    if "7" in wf:
+        wf["7"]["inputs"]["width"] = w_eff
+        wf["7"]["inputs"]["height"] = h_eff
+        wf["7"]["inputs"]["batch_size"] = int(copie)
+
     if "10" in wf:
         wf["10"]["inputs"]["steps"] = int(steps)
-        wf["10"]["inputs"]["width"] = int(larghezza)
-        wf["10"]["inputs"]["height"] = int(altezza)
-        
-    nuovo_seed = int(str(custom_seed).strip()) if (seed_mode == "fixed" and custom_seed is not None) else random.randint(1000000000000, 9999999999999)
-    if "11" in wf: wf["11"]["inputs"]["noise_seed"] = nuovo_seed
-    
+        wf["10"]["inputs"]["width"] = w_eff
+        wf["10"]["inputs"]["height"] = h_eff
+        wf["10"]["inputs"]["mu"] = float(p_adv.get("mu", 1.25))
+        wf["10"]["inputs"]["std"] = float(p_adv.get("std", 2.25))
+        wf["10"]["inputs"]["alpha"] = float(p_adv.get("alpha", 0.25))
+
+    if "11" in wf:
+        wf["11"]["inputs"]["sampler_name"] = _normalizza_sampler_ideogram46(sampler_name)
+
     if "12" in wf:
-        nome_campionatore = "euler"
-        if "uni" in sampler_name.lower(): nome_campionatore = "uni_pc"
-        elif "ddim" in sampler_name.lower(): nome_campionatore = "ddim"
-        elif "heun" in sampler_name.lower(): nome_campionatore = "heun"
-        elif "dpm" in sampler_name.lower(): nome_campionatore = "dpmpp_2m"
-        wf["12"]["inputs"]["sampler_name"] = nome_campionatore
-        
-    for node_id, node_data in wf.items():
-        if isinstance(node_data, dict) and "inputs" in node_data:
-            if "scheduler" in node_data["inputs"]:
-                node_data["inputs"]["scheduler"] = scheduler
-                
-    _applica_lora_cascata(wf, [(l1_n, l1_s), (l2_n, l2_s), (l3_n, l3_s)], tipo_modello="flux2")
+        wf["12"]["inputs"]["noise_seed"] = nuovo_seed
+
+    _applica_lora_cascata(wf, [(l1_n, l1_s), (l2_n, l2_s), (l3_n, l3_s)], tipo_modello="ideogram46")
     return binding.finish(wf)
 
 
-def prepara_workflow_img2img_flux2(file_path, input_image_filename, prompt_testo, steps=4, sampler_name="euler",
-                                   scheduler="sgm_uniform", denoise=0.35, seed=None,
-                                   l1_n="-", l1_s=1.0, l2_n="-", l2_s=1.0, l3_n="-", l3_s=1.0,
-                                   larghezza=1024, altezza=1024):
+def prepara_workflow_img2img_ideogram46(
+    file_path, input_image_filename, prompt_testo, steps=12, sampler_name="euler",
+    scheduler="ideogram4", denoise=0.35, seed=None,
+    l1_n="-", l1_s=1.0, l2_n="-", l2_s=1.0, l3_n="-", l3_s=1.0,
+    larghezza=1024, altezza=1024
+):
+    """Prepara il workflow Ideogram 4.6 Image-to-Image / Storyboard Refine con SplitSigmasDenoise."""
     with open(file_path, 'r', encoding='utf-8') as f:
         wf = json.load(f)
     from core.workflow_profiles import prepare_profile_graph
-    wf, binding = prepare_profile_graph(file_path, wf, 'flux2', 'image_to_image', loras=[(l1_n,l1_s),(l2_n,l2_s),(l3_n,l3_s)])
-    if valida_workflow(wf, "flux2"): return None
+    wf, binding = prepare_profile_graph(
+        file_path, wf, 'ideogram46', 'image_to_image',
+        loras=[(l1_n, l1_s), (l2_n, l2_s), (l3_n, l3_s)]
+    )
+    if valida_workflow(wf, "ideogram46"):
+        return None
 
-    p_adv = ottieni_parametri_avanzati_workflow().get("flux2", {})
-    cfg_val = p_adv.get("default_cfg", 1.0)
-    
+    p_adv = ottieni_parametri_avanzati_workflow().get("ideogram46", {})
+    w_eff = _arrotonda_multiplo(larghezza, multiplo=16, minimo=256)
+    h_eff = _arrotonda_multiplo(altezza, multiplo=16, minimo=256)
+    nuovo_seed = int(seed) if seed is not None else random.randint(1000000000000, 9999999999999)
+
     wf["90"] = {"class_type": "LoadImage", "inputs": {"image": input_image_filename}, "_meta": {"title": "Refine Input Image"}}
     wf["91"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["90", 0], "vae": [NODO_VAE, 0]}, "_meta": {"title": "Refine VAE Encode"}}
-    
-    if NODO_LATENTE in wf: del wf[NODO_LATENTE]
-    _imposta_prompt_standard(wf, prompt_testo)
-    
-    if "10" in wf: 
-        wf["10"] = {
-            "class_type": "BasicScheduler",
-            "inputs": {
-                "model": [NODO_UNET, 0],
-                "scheduler": scheduler,
-                "steps": int(steps),
-                "denoise": float(denoise)
-            },
-            "_meta": {"title": "BasicScheduler (Img2Img)"}
-        }
-        
-    if "13" in wf: wf["13"]["inputs"]["cfg"] = cfg_val
-    if NODO_SAMPLER in wf: wf[NODO_SAMPLER]["inputs"]["latent_image"] = ["91", 0]
-    if seed is not None and "11" in wf: wf["11"]["inputs"]["noise_seed"] = int(seed)
-    
+    wf["92"] = {
+        "class_type": "SplitSigmasDenoise",
+        "inputs": {"sigmas": ["10", 0], "denoise": float(denoise)},
+        "_meta": {"title": "SplitSigmasDenoise (Refine)"}
+    }
+
+    if "7" in wf:
+        del wf["7"]
+
+    if "5" in wf:
+        wf["5"]["inputs"]["prompt"] = prompt_testo
+        wf["5"]["inputs"]["seed"] = nuovo_seed
+        wf["5"]["inputs"]["temperature"] = float(p_adv.get("magic_temperature", 0.7))
+        wf["5"]["inputs"]["top_k"] = int(p_adv.get("magic_top_k", 20))
+        wf["5"]["inputs"]["top_p"] = float(p_adv.get("magic_top_p", 0.8))
+
+    if "10" in wf:
+        wf["10"]["inputs"]["steps"] = int(steps)
+        wf["10"]["inputs"]["width"] = w_eff
+        wf["10"]["inputs"]["height"] = h_eff
+        wf["10"]["inputs"]["mu"] = float(p_adv.get("mu", 1.25))
+        wf["10"]["inputs"]["std"] = float(p_adv.get("std", 2.25))
+        wf["10"]["inputs"]["alpha"] = float(p_adv.get("alpha", 0.25))
+
+    if "11" in wf:
+        wf["11"]["inputs"]["sampler_name"] = _normalizza_sampler_ideogram46(sampler_name)
+
     if "12" in wf:
-        nome_campionatore = "euler"
-        if "uni" in sampler_name.lower(): nome_campionatore = "uni_pc"
-        elif "ddim" in sampler_name.lower(): nome_campionatore = "ddim"
-        elif "heun" in sampler_name.lower(): nome_campionatore = "heun"
-        elif "dpm" in sampler_name.lower(): nome_campionatore = "dpmpp_2m"
-        wf["12"]["inputs"]["sampler_name"] = nome_campionatore
+        wf["12"]["inputs"]["noise_seed"] = nuovo_seed
 
-    for node_id, node_data in wf.items():
-        if isinstance(node_data, dict) and "inputs" in node_data:
-            if "scheduler" in node_data["inputs"] and node_id != "10":
-                node_data["inputs"]["scheduler"] = scheduler
+    if "14" in wf:
+        wf["14"]["inputs"]["latent_image"] = ["91", 0]
+        wf["14"]["inputs"]["sigmas"] = ["92", 1]
 
-    _applica_lora_cascata(wf, [(l1_n, l1_s), (l2_n, l2_s), (l3_n, l3_s)], tipo_modello="flux2")
+    _applica_lora_cascata(wf, [(l1_n, l1_s), (l2_n, l2_s), (l3_n, l3_s)], tipo_modello="ideogram46")
+    return binding.finish(wf)
 
-    if "10" in wf and "13" in wf:
-        wf["10"]["inputs"]["model"] = wf["13"]["inputs"]["model"]
+
+def prepara_workflow_ideogram46_edit(
+    file_path,
+    input_filename,
+    prompt_testo,
+    steps=12,
+    sampler_name="euler",
+    scheduler="ideogram4",
+    seed=12345,
+    width=1024,
+    height=1024,
+    loras=None,
+    extra_ref_filenames=None,
+):
+    """Prepara il workflow Ideogram 4.6 Image Edit (Magic Prompt Vision + ReferenceLatent 1-3 + Snapback)."""
+    with open(file_path, "r", encoding="utf-8") as handle:
+        wf = json.load(handle)
+    from core.workflow_profiles import prepare_profile_graph
+    wf, binding = prepare_profile_graph(file_path, wf, "ideogram46_edit", "edit", loras=loras or [])
+
+    valid_imgs = [img for img in ([input_filename] + list(extra_ref_filenames or [])) if img][:3]
+    if not valid_imgs:
+        raise ValueError("Ideogram 4.6 Edit: missing source image")
+
+    txt = (prompt_testo or "").strip()
+    if not txt:
+        raise ValueError("Ideogram 4.6 Edit: empty edit instruction")
+
+    if not 0 <= int(seed) <= 18446744073709551615:
+        raise ValueError("Ideogram 4.6 Edit: invalid seed")
+
+    p_adv = ottieni_parametri_avanzati_workflow().get("ideogram46", {})
+    w_eff = _arrotonda_multiplo(width or 1024, multiplo=16, minimo=256)
+    h_eff = _arrotonda_multiplo(height or 1024, multiplo=16, minimo=256)
+
+    mp_in = wf["5"]["inputs"]
+    for k in list(mp_in.keys()):
+        if k.startswith("images.image"):
+            mp_in.pop(k, None)
+
+    wf["15"]["inputs"]["image"] = valid_imgs[0]
+    mp_in["images.image1"] = ["15", 0]
+    mp_in["prompt"] = txt
+    mp_in["seed"] = int(seed)
+    mp_in["temperature"] = float(p_adv.get("magic_temperature", 0.7))
+    mp_in["top_k"] = int(p_adv.get("magic_top_k", 20))
+    mp_in["top_p"] = float(p_adv.get("magic_top_p", 0.8))
+
+    cur_cond = ["17", 0]
+    for idx, img_name in enumerate(valid_imgs[1:], start=2):
+        load_id = f"20_{idx}"
+        enc_id = f"21_{idx}"
+        ref_id = f"22_{idx}"
+        wf[load_id] = {
+            "class_type": "LoadImage",
+            "inputs": {"image": img_name},
+            "_meta": {"title": f"Reference Image {idx}"},
+        }
+        wf[enc_id] = {
+            "class_type": "VAEEncode",
+            "inputs": {"pixels": [load_id, 0], "vae": ["3", 0]},
+            "_meta": {"title": f"VAE Encode Reference {idx}"},
+        }
+        wf[ref_id] = {
+            "class_type": "ReferenceLatent",
+            "inputs": {"conditioning": cur_cond, "latent": [enc_id, 0]},
+            "_meta": {"title": f"ReferenceLatent {idx}"},
+        }
+        mp_in[f"images.image{idx}"] = [load_id, 0]
+        cur_cond = [ref_id, 0]
+
+    wf["8"]["inputs"]["conditioning"] = cur_cond
+    wf["7"]["inputs"]["width"] = w_eff
+    wf["7"]["inputs"]["height"] = h_eff
+    wf["7"]["inputs"]["batch_size"] = 1
+
+    wf["10"]["inputs"]["steps"] = max(4, int(steps))
+    wf["10"]["inputs"]["width"] = w_eff
+    wf["10"]["inputs"]["height"] = h_eff
+    wf["10"]["inputs"]["mu"] = float(p_adv.get("mu", 1.25))
+    wf["10"]["inputs"]["std"] = float(p_adv.get("std", 2.25))
+    wf["10"]["inputs"]["alpha"] = float(p_adv.get("alpha", 0.25))
+
+    wf["11"]["inputs"]["sampler_name"] = _normalizza_sampler_ideogram46(sampler_name)
+    wf["12"]["inputs"]["noise_seed"] = int(seed)
+
+    if len(valid_imgs) == 1 and "18" in wf:
+        wf["18"]["inputs"]["change_threshold"] = float(p_adv.get("snapback_change_threshold", 15.0))
+        wf["18"]["inputs"]["blur"] = float(p_adv.get("snapback_blur", 8.0))
+        wf["18"]["inputs"]["feather"] = float(p_adv.get("snapback_feather", 60.0))
+        wf["18"]["inputs"]["shade_match"] = bool(p_adv.get("snapback_shade_match", True))
+        wf["9"]["inputs"]["images"] = ["18", 0]
+    else:
+        wf["9"]["inputs"]["images"] = ["13", 0]
+
+    wf["9"]["inputs"]["filename_prefix"] = "zprompt_ideogram46_edit"
+
+    cur_model = ["1", 0]
+    for idx, (name, strength) in enumerate(loras or [], start=1):
+        if not name or str(name).strip() in ("-", "Nessuno", "None", "nessuno", "none") or float(strength) == 0:
+            continue
+        val_strength = float(strength)
+        if not 0 <= val_strength <= 1.5:
+            raise ValueError("Ideogram 4.6 Edit: invalid LoRA strength")
+        lora_fmt = str(name).replace("/", "\\") if os.name == "nt" else str(name).replace("\\", "/")
+        node_id = f"30_{idx}"
+        wf[node_id] = {
+            "class_type": "LoraLoaderModelOnly",
+            "inputs": {
+                "model": cur_model,
+                "lora_name": lora_fmt,
+                "strength_model": val_strength,
+            },
+            "_meta": {"title": f"Ideogram 4.6 Custom LoRA {idx}: {lora_fmt}"},
+        }
+        cur_model = [node_id, 0]
+    wf["8"]["inputs"]["model"] = cur_model
 
     return binding.finish(wf)
 
@@ -493,84 +651,172 @@ def prepara_workflow_img2img_krea2(file_path, input_image_filename, prompt_testo
     return binding.finish(wf)
 
 
-def prepara_workflow_krea2_edit(file_path, input_image_filename, prompt_testo, steps, sampler_name, scheduler, seed, grounding_px, height=1280, krea2_edit_lora_strength=0.75):
-    with open(file_path, 'r', encoding='utf-8') as f:
-        wf = json.load(f)
-    from core.workflow_profiles import prepare_profile_graph
-    wf, binding = prepare_profile_graph(file_path, wf, 'krea2_edit', 'edit', loras=())
-        
-    if valida_workflow(wf, "krea2_edit"):
-        return None
-
-    p_adv = ottieni_parametri_avanzati_workflow().get("krea2_edit", {})
-    p_res = p_adv.get("resize", {})
-    p_tile = p_adv.get("tiled_vae", {})
-
-    if "10" in wf:
-        wf["10"]["inputs"]["image"] = input_image_filename
-        
-    if "15" in wf:
-        wf["15"]["inputs"]["strength_model"] = float(krea2_edit_lora_strength)
-        
-    if "11" in wf:
-        wf["11"]["inputs"]["resize_type.height"] = int(height)
-        wf["11"]["inputs"]["resize_type"] = p_res.get("resize_type", "scale height")
-        wf["11"]["inputs"]["scale_method"] = p_res.get("scale_method", "area")
-        
-    if NODO_PROMPT in wf:
-        wf[NODO_PROMPT]["inputs"]["prompt"] = prompt_testo
-        wf[NODO_PROMPT]["inputs"]["grounding_px"] = int(grounding_px)
-        
-    if "18" in wf:
-        wf["18"]["inputs"]["prompt"] = prompt_testo
-        wf["18"]["inputs"]["grounding_px"] = int(grounding_px)
-        
-    if NODO_SAMPLER in wf:
-        wf[NODO_SAMPLER]["inputs"]["steps"] = int(steps)
-        wf[NODO_SAMPLER]["inputs"]["sampler_name"] = sampler_name
-        wf[NODO_SAMPLER]["inputs"]["scheduler"] = scheduler
-        wf[NODO_SAMPLER]["inputs"]["seed"] = int(seed)
-        wf[NODO_SAMPLER]["inputs"]["cfg"] = 1.0
-        wf[NODO_SAMPLER]["inputs"]["denoise"] = 1.0
-
-    if NODO_VAE_DECODE in wf:
-        wf[NODO_VAE_DECODE]["inputs"]["upscale"] = p_tile.get("upscale", -1)
-        wf[NODO_VAE_DECODE]["inputs"]["tile"] = p_tile.get("tile", False)
-        wf[NODO_VAE_DECODE]["inputs"]["tile_size"] = p_tile.get("tile_size", 512)
-        wf[NODO_VAE_DECODE]["inputs"]["overlap"] = p_tile.get("overlap", 64)
-        wf[NODO_VAE_DECODE]["inputs"]["temporal_size"] = p_tile.get("temporal_size", 4096)
-        wf[NODO_VAE_DECODE]["inputs"]["temporal_overlap"] = p_tile.get("temporal_overlap", 64)
-        
-    return binding.finish(wf)
+H3_EDIT_SIGMAS_6 = "1.0, 0.9675236940383911, 0.8875485062599182, 0.75, 0.5327739119529724, 0.23200887441635132, 0.0"
 
 
-def prepara_workflow_qwen21_edit(file_path, input_filename, prompt, steps, sampler_name, scheduler, seed, loras=None):
-    """Bind the cleaned Qwen edit graph without inheriting Krea parameters."""
-    with open(file_path, encoding="utf-8") as handle:
+def calcola_dimensioni_minimax_edit(src_image_path, min_mp=4.0, max_mp=16.0, multiple=32):
+    """Calcola (width, height) multipli di 32 preservando l'aspect ratio della foto sorgente
+    con almeno ~4 MP (range ottimale di MiniMax H3 Image per evitare immagini grainy)."""
+    if not src_image_path or not os.path.isfile(src_image_path):
+        return 0, 0
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(src_image_path) as im:
+            w, h = ImageOps.exif_transpose(im).size
+        if w <= 0 or h <= 0:
+            return 0, 0
+        cur_mp = (w * h) / 1_000_000.0
+        if cur_mp < min_mp:
+            scale = math.sqrt((min_mp * 1_000_000.0) / float(w * h))
+        elif cur_mp > max_mp:
+            scale = math.sqrt((max_mp * 1_000_000.0) / float(w * h))
+        else:
+            scale = 1.0
+        nw = max(multiple, int(round((w * scale) / multiple)) * multiple)
+        nh = max(multiple, int(round((h * scale) / multiple)) * multiple)
+        return nw, nh
+    except Exception:
+        return 0, 0
+
+
+def normalizza_riferimenti_minimax_edit(prompt_testo, num_images=1):
+    """Converte riferimenti naturali IT/EN (immagine 1/2/3, foto 1/2/3, img 1/2/3, picture 1/2/3)
+    nei token ufficiali <Picture 1>, <Picture 2>, <Picture 3> per MiniMax H3 Image."""
+    txt = (prompt_testo or "").strip()
+    if not txt:
+        return ""
+    max_pic = max(1, min(3, int(num_images or 1)))
+    # Normalizza varianti testuali per 1, 2, 3 (es. "immagine 2", "foto 2", "img 2", "pic 2", "picture 2", "<picture 2>")
+    pattern = re.compile(
+        r"(?:<\s*picture\s*([123])\s*>|\b(?:immagine|foto|img|image|picture|pic)\s*#?\s*([123])\b)",
+        flags=re.IGNORECASE,
+    )
+
+    def _repl(match):
+        idx = int(match.group(1) or match.group(2))
+        if idx > max_pic:
+            return match.group(0)
+        return f"<Picture {idx}>"
+
+    return pattern.sub(_repl, txt)
+
+
+def formatta_prompt_minimax_edit(prompt_testo, num_images=1):
+    txt = normalizza_riferimenti_minimax_edit(prompt_testo, num_images=num_images)
+    if not txt:
+        raise ValueError("MiniMax H3 Edit: empty edit instruction")
+    if re.match(r"^\s*Edit\s+<Picture\s+\d+>\s*[:.]", txt, flags=re.IGNORECASE):
+        # Uniforma capitalizzazione iniziale del tag <Picture N>
+        txt = re.sub(r"^\s*edit\s+<picture\s+(\d+)>\s*([:.])", r"Edit <Picture \1>\2", txt, flags=re.IGNORECASE)
+        return txt
+    if re.match(r"^\s*(?:Edit\s+<Picture\s+\d+>|subject_definitions:)", txt, flags=re.IGNORECASE):
+        return txt
+    return f"Edit <Picture 1>: {txt}"
+
+
+def prepara_workflow_minimax_h3_edit(
+    file_path,
+    input_filename,
+    prompt_testo,
+    steps=6,
+    sampler_name="euler",
+    scheduler="simple",
+    seed=12345,
+    width=0,
+    height=0,
+    loras=None,
+    extra_ref_filenames=None,
+):
+    """Prepara il workflow MiniMax H3 Image Edit (SageAttention + 6-step Anti-Grain Sigma Schedule)."""
+    with open(file_path, "r", encoding="utf-8") as handle:
         wf = json.load(handle)
     from core.workflow_profiles import prepare_profile_graph
-    wf, binding = prepare_profile_graph(file_path, wf, 'qwen21_edit', 'edit', loras=loras or [])
-    for key, expected in {"56": "LoadImage", "59": "TextEncodeQwenImage21", "61": "KSampler", "65": "SaveImage"}.items():
+    wf, binding = prepare_profile_graph(file_path, wf, "minimax_h3_edit", "edit", loras=loras or [])
+
+    expected_nodes = {
+        "1": "UNETLoader",
+        "2": "PathchSageAttentionKJ",
+        "5": "LoadImage",
+        "6": "MiniMaxH3ImageConditioning",
+        "7": "RandomNoise",
+        "8": "BasicGuider",
+        "9": "KSamplerSelect",
+        "10": "BasicScheduler",
+        "11": "SamplerCustomAdvanced",
+        "13": "SaveImage",
+    }
+    for key, expected in expected_nodes.items():
         if wf.get(key, {}).get("class_type") != expected:
-            raise ValueError(f"Qwen Edit: incompatible node {key}; expected {expected}")
-    if not prompt.strip():
-        raise ValueError("Qwen Edit: empty edit instruction")
+            raise ValueError(f"MiniMax H3 Edit: incompatible node {key}; expected {expected}")
+
+    valid_imgs = [img for img in ([input_filename] + list(extra_ref_filenames or [])) if img]
+    if not valid_imgs:
+        raise ValueError("MiniMax H3 Edit: missing source image")
+
+    prompt_finale = formatta_prompt_minimax_edit(prompt_testo, num_images=len(valid_imgs))
     if not 0 <= int(seed) <= 18446744073709551615:
-        raise ValueError("Qwen Edit: invalid seed")
-    wf["56"]["inputs"]["image"] = input_filename
-    wf["59"]["inputs"]["prompt"] = prompt
-    wf["61"]["inputs"].update(seed=int(seed), steps=int(steps), sampler_name=sampler_name, scheduler=scheduler)
-    wf["65"]["inputs"]["filename_prefix"] = "zprompt_qwen21_edit"
-    model = wf["61"]["inputs"]["model"]
-    for name, strength in loras or []:
-        if not name or name == "-" or float(strength) == 0:
+        raise ValueError("MiniMax H3 Edit: invalid seed")
+
+    p_adv = ottieni_parametri_avanzati_workflow().get("minimax_h3_edit", {})
+    sigmas_6 = p_adv.get("sigmas_6_step", H3_EDIT_SIGMAS_6)
+
+    cond_in = wf["6"]["inputs"]
+    cond_in["prompt"] = prompt_finale
+    cond_in["width"] = int(width)
+    cond_in["height"] = int(height)
+
+    for k in list(cond_in.keys()):
+        if k.startswith("images.image_"):
+            cond_in.pop(k, None)
+
+    wf["5"]["inputs"]["image"] = valid_imgs[0]
+    cond_in["images.image_0"] = ["5", 0]
+    for idx, img_name in enumerate(valid_imgs[1:], start=1):
+        nid = str(20 + idx)
+        wf[nid] = {
+            "inputs": {"image": img_name},
+            "class_type": "LoadImage",
+            "_meta": {"title": f"Load Image (<Picture {idx + 1}>)"},
+        }
+        cond_in[f"images.image_{idx}"] = [nid, 0]
+
+    wf["7"]["inputs"]["noise_seed"] = int(seed)
+    wf["9"]["inputs"]["sampler_name"] = sampler_name
+
+    eff_steps = max(4, int(steps))
+    if eff_steps == 6 and scheduler == "simple":
+        wf["10"] = {
+            "inputs": {"sigmas": sigmas_6},
+            "class_type": "ManualSigmas",
+            "_meta": {"title": "ManualSigmas (H3 Image 6-step Anti-Grain)"},
+        }
+    else:
+        wf["10"]["inputs"]["steps"] = eff_steps
+        wf["10"]["inputs"]["scheduler"] = scheduler
+
+    wf["13"]["inputs"]["filename_prefix"] = "zprompt_h3_edit"
+
+    # Inserisce eventuali LoRA personalizzate tra UNETLoader ("1") e PathchSageAttentionKJ ("2")
+    cur_model = wf["2"]["inputs"]["model"]
+    for idx, (name, strength) in enumerate(loras or [], start=1):
+        if not name or str(name).strip() in ("-", "Nessuno", "None", "nessuno", "none") or float(strength) == 0:
             continue
-        strength = float(strength)
-        if not 0 <= strength <= 1.5:
-            raise ValueError("Qwen Edit: invalid LoRA strength")
-        node_id = str(max((int(k) for k in wf if k.isdigit()), default=0) + 1)
-        wf[node_id] = {"class_type": "LoraLoaderModelOnly", "inputs": {
-            "model": model, "lora_name": str(name).replace("\\", "/"), "strength_model": strength}}
-        model = [node_id, 0]
-    wf["61"]["inputs"]["model"] = model
+        val_strength = float(strength)
+        if not 0 <= val_strength <= 1.5:
+            raise ValueError("MiniMax H3 Edit: invalid LoRA strength")
+        lora_fmt = str(name).replace("/", "\\") if os.name == "nt" else str(name).replace("\\", "/")
+        node_id = str(14 + idx)
+        wf[node_id] = {
+            "class_type": "LoraLoaderModelOnly",
+            "inputs": {
+                "model": cur_model,
+                "lora_name": lora_fmt,
+                "strength_model": val_strength,
+            },
+            "_meta": {"title": f"H3 Image Custom LoRA {idx}: {lora_fmt}"},
+        }
+        cur_model = [node_id, 0]
+    wf["2"]["inputs"]["model"] = cur_model
+
     return binding.finish(wf)

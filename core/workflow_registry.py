@@ -14,8 +14,17 @@ DEFAULT_WORKFLOW_PARAMS = {
     "hires_upscale_method": "nearest-exact",
     "default_cfg": 1.0
   },
-  "flux2": {
-    "default_cfg": 1.0
+  "ideogram46": {
+    "mu": 1.25,
+    "std": 2.25,
+    "alpha": 0.25,
+    "magic_temperature": 0.7,
+    "magic_top_k": 20,
+    "magic_top_p": 0.8,
+    "snapback_change_threshold": 15.0,
+    "snapback_blur": 8.0,
+    "snapback_feather": 60.0,
+    "snapback_shade_match": True
   },
   "krea2": {
     "enhancer": {
@@ -42,19 +51,10 @@ DEFAULT_WORKFLOW_PARAMS = {
       "bongmath": True
     }
   },
-  "krea2_edit": {
-    "resize": {
-      "resize_type": "scale height",
-      "scale_method": "area"
-    },
-    "tiled_vae": {
-      "upscale": -1,
-      "tile": False,
-      "tile_size": 512,
-      "overlap": 64,
-      "temporal_size": 4096,
-      "temporal_overlap": 64
-    }
+  "minimax_h3_edit": {
+    "sigmas_6_step": "1.0, 0.9675236940383911, 0.8875485062599182, 0.75, 0.5327739119529724, 0.23200887441635132, 0.0",
+    "default_min_mp": 4.0,
+    "max_mp": 16.0
   },
   "ltx_video": {
     "stability_prefix": "",
@@ -82,9 +82,11 @@ DEFAULT_WORKFLOW_PARAMS = {
     }
   },
   "minimax_h3": {
-    "default_steps": 8,
+    "default_steps": 10,
     "default_denoise": 1.0,
-    "default_scheduler": "beta",
+    "default_scheduler": "simple",
+    "bypass_clarity": True,
+    "bypass_tonemap": True,
     "video_format": {
       "bit_depth": 8
     }
@@ -133,16 +135,16 @@ MODELLI_IMMAGINE: Dict[str, Dict[str, Any]] = {
         "has_hires_fix": True,
         "session_prefix": "_zimage"
     },
-    "Flux.2 Klein": {
-        "wf_filename": "flux2_klein_api.json",
-        "lora_dirs_func": lambda: [config.ottieni_lora_flux2_dir()],
-        "steps": {"default": 4, "min": 1, "max": 10},
-        "samplers": ["euler", "heun", "dpmpp_2m", "ddim", "uni_pc"],
-        "schedulers": ["beta", "normal", "simple", "sgm_uniform", "karras"],
+    "Ideogram 4.6": {
+        "wf_filename": "ideogram_4.6_api.json",
+        "lora_dirs_func": lambda: [config.ottieni_lora_ideogram_dir()],
+        "steps": {"default": 12, "min": 6, "max": 28},
+        "samplers": ["euler", "heun", "dpmpp_2m", "uni_pc"],
+        "schedulers": ["ideogram4"],
         "default_sampler": "euler",
-        "default_scheduler": "beta",
+        "default_scheduler": "ideogram4",
         "has_hires_fix": False,
-        "session_prefix": "_flux2"
+        "session_prefix": "_ideogram46"
     },
     "Krea-2 Turbo": {
         "wf_filename": "krea2_turbo_api.json",
@@ -157,18 +159,38 @@ MODELLI_IMMAGINE: Dict[str, Dict[str, Any]] = {
     }
 }
 
-def ottieni_config_modifica_immagine(nome_modello="Krea-2 Turbo") -> Dict[str, Any]:
-    """Edit uses standard KSampler, not the Turbo workflow's RES4LYF sampler."""
-    if nome_modello == "Qwen Image 2.1":
-        return {"wf_filename": "qwen_image_2.1_edit_api.json", "session_prefix": "_qwen21_edit",
-                "steps": {"default": 30, "min": 1, "max": 60},
-                "samplers": ["euler", "heun", "dpmpp_2m"], "schedulers": ["simple", "normal", "beta"],
-                "default_sampler": "euler", "default_scheduler": "simple", "has_hires_fix": False,
-                "lora_dirs_func": lambda: [config.ottieni_lora_qwen21_dir()]}
-    cfg = dict(MODELLI_IMMAGINE["Krea-2 Turbo"])
-    cfg["samplers"] = ["euler", "euler_ancestral", "heun", "dpmpp_2m", "dpmpp_2m_sde", "ddim", "uni_pc", "lcm", "er_sde"]
-    cfg["default_sampler"] = "euler"
-    return cfg
+MODELLI_EDIT_IMMAGINE: List[str] = ["MiniMax H3 Image", "Ideogram 4.6 Edit"]
+
+
+def elenca_modelli_edit_immagine() -> List[str]:
+    return list(MODELLI_EDIT_IMMAGINE)
+
+
+def ottieni_config_modifica_immagine(nome_modello="MiniMax H3 Image") -> Dict[str, Any]:
+    """Configurazione per i modelli di Image Edit (MiniMax H3 Image / Ideogram 4.6 Edit)."""
+    if nome_modello in ("Ideogram 4.6 Edit", "Ideogram 4.6"):
+        return {
+            "wf_filename": "ideogram_4.6_edit_api.json",
+            "session_prefix": "_ideogram46_edit",
+            "steps": {"default": 12, "min": 6, "max": 28},
+            "samplers": ["euler", "heun", "dpmpp_2m", "uni_pc"],
+            "schedulers": ["ideogram4"],
+            "default_sampler": "euler",
+            "default_scheduler": "ideogram4",
+            "has_hires_fix": False,
+            "lora_dirs_func": lambda: [config.ottieni_lora_ideogram_dir()],
+        }
+    return {
+        "wf_filename": "minimax_h3_edit_api.json",
+        "session_prefix": "_minimax_edit",
+        "steps": {"default": 6, "min": 4, "max": 20},
+        "samplers": ["euler", "res_multistep", "heun", "dpmpp_2m"],
+        "schedulers": ["simple", "normal", "beta", "sgm_uniform"],
+        "default_sampler": "euler",
+        "default_scheduler": "simple",
+        "has_hires_fix": False,
+        "lora_dirs_func": lambda: [config.ottieni_lora_minimax_dir()],
+    }
 
 
 MODELLI_VIDEO: Dict[str, Dict[str, Any]] = {
@@ -195,8 +217,8 @@ MODELLI_VIDEO: Dict[str, Dict[str, Any]] = {
         "default_aspect_ratio": "16:9",
         "resolutions": ["256p", "360p", "480p", "720p", "1080p"],
         "default_resolution": "480p",
-        "steps": {"default": 4, "min": 1, "max": 20},
-        "schedulers": ["simple", "normal", "sgm_uniform", "karras", "exponential", "beta", "bong_tangent"],
+        "steps": {"default": 10, "min": 2, "max": 30},
+        "schedulers": ["simple", "beta", "normal", "sgm_uniform", "karras", "exponential", "bong_tangent"],
         "default_scheduler": "simple",
         "session_prefix": "_minimax_h3"
     }
@@ -206,7 +228,7 @@ def elenca_modelli_immagine() -> List[str]:
     return list(MODELLI_IMMAGINE.keys())
 
 def ottieni_config_modello_immagine(nome_modello: str) -> Dict[str, Any]:
-    if nome_modello == "Qwen Image 2.1":
+    if nome_modello in ("MiniMax H3 Image", "Ideogram 4.6 Edit"):
         return ottieni_config_modifica_immagine(nome_modello)
     return MODELLI_IMMAGINE.get(nome_modello, MODELLI_IMMAGINE["Z-Image Turbo"])
 
@@ -255,6 +277,11 @@ def risolvi_percorso_json_video(nome_modello: str = "LTX-Video 2.5") -> str:
     base_dir = os.path.dirname(config.WF_ZIMAGE_FILE)
     fn = cfg.get("wf_filename", "ltx2.5_api.json")
     return os.path.abspath(os.path.join(base_dir, fn))
+
+
+def ottieni_capabilities_video(nome_modello: str = "LTX-Video 2.5") -> Dict[str, bool]:
+    from core.workflow_profiles import read_profile_capabilities
+    return read_profile_capabilities(risolvi_percorso_json_video(nome_modello))
 
 
 # =========================================================================

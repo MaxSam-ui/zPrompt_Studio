@@ -22,6 +22,36 @@ from utils.media_utils import (
 MAX_GALLERY_HTML_DISPLAY = 100
 
 
+def toggle_edit_image_selection(current_list, clicked_path, toggle_off_if_present=True):
+    """Gestisce la selezione sequenziale temporanea 1 -> 2 -> 3 per MiniMax H3 Image Edit.
+    - Cliccando un'immagine non selezionata: aggiunge come 1, poi 2, poi 3 (se già 3, sostituisce la 3).
+    - Cliccando un'immagine già selezionata (se toggle_off_if_present=True): la rimuove e ricompatta i numeri."""
+    valid = []
+    seen = set()
+    for p in (current_list or []):
+        if p and os.path.exists(p):
+            np = norm_path_sicuro(p)
+            if np not in seen:
+                seen.add(np)
+                valid.append(p)
+    valid = valid[:3]
+    if not clicked_path or not os.path.exists(clicked_path):
+        return valid
+
+    c_norm = norm_path_sicuro(clicked_path)
+    existing_idx = next((i for i, p in enumerate(valid) if norm_path_sicuro(p) == c_norm), -1)
+    if existing_idx >= 0:
+        if toggle_off_if_present:
+            valid.pop(existing_idx)
+        return valid
+
+    if len(valid) < 3:
+        valid.append(clicked_path)
+    else:
+        valid[2] = clicked_path
+    return valid
+
+
 def aggiorna_stato_visuale_seme(mode):
     s_attiva = sessione.carica_ultima_sessione()
     lang = s_attiva.get("lingua_selezionata", "IT")
@@ -58,6 +88,7 @@ def svuota_vista_galleria(stato_gen):
     stato_gen["seed_attuali"] = []
     stato_gen["percorso_immagine_selezionata"] = None
     stato_gen["percorso_immagine_destinazione"] = None
+    stato_gen["edit_selected_images"] = []
     stato_gen["gallery_no_sync"] = True
     
     sessione.salva_sessione({
@@ -65,10 +96,11 @@ def svuota_vista_galleria(stato_gen):
         "lista_frame_storyboard_attivi": [],
         "seed_attuali_cumulati": [],
         "percorso_immagine_selezionata": None,
-        "percorso_immagine_destinazione": None
+        "percorso_immagine_destinazione": None,
+        "edit_selected_images": []
     })
     
-    nuovo_html = compila_galleria_html([], percorso_selezionato=None, percorso_destinazione=None)
+    nuovo_html = compila_galleria_html([], percorso_selezionato=None, percorso_destinazione=None, edit_mode=False)
     
     subjects_dir = os.path.join(config.STUDIO_OUTPUT_DIR, "subjects")
     if os.path.exists(subjects_dir):
@@ -108,7 +140,7 @@ def svuota_vista_galleria_batch(stato_gen):
         "percorso_immagine_destinazione": None
     })
     
-    nuovo_html = compila_galleria_html([], percorso_selezionato=None, percorso_destinazione=None)
+    nuovo_html = compila_galleria_html([], percorso_selezionato=None, percorso_destinazione=None, edit_mode=False)
     
     s_attiva = sessione.carica_ultima_sessione()
     lang = s_attiva.get("lingua_selezionata", "IT")
@@ -205,6 +237,36 @@ def gestisci_trigger_galleria_html(cmd, stato_gen):
             idx = int(parti[2] if cmd.startswith("SET_FIRST_") else parti[1])
             if 0 <= idx < len(immagini_generate):
                 percorso_cliccato = immagini_generate[idx]
+                is_edit_mode = ("edit" in str(generation_mode).lower() or "modifica" in str(generation_mode).lower())
+
+                if is_edit_mode:
+                    prev_edit = stato_gen.get("edit_selected_images")
+                    if not isinstance(prev_edit, list):
+                        prev_edit = s_sessione.get("edit_selected_images", [])
+                    nuova_lista_edit = toggle_edit_image_selection(prev_edit, percorso_cliccato, toggle_off_if_present=True)
+
+                    stato_gen["edit_selected_images"] = nuova_lista_edit
+                    stato_gen["gallery_no_sync"] = True
+
+                    sessione.salva_sessione({
+                        "edit_selected_images": nuova_lista_edit,
+                    })
+
+                    log.registra(f"Edit Gallery Selection (1..3): {[os.path.basename(p) for p in nuova_lista_edit]}")
+                    html_edit = compila_galleria_html(immagini_generate, edit_selected_images=nuova_lista_edit, edit_mode=True)
+                    return (
+                        gr.update(),
+                        stato_gen,
+                        gr.update(),
+                        gr.update() if is_storyboard else gr.update(value=html_edit),
+                        gr.update(value=html_edit) if is_storyboard else gr.update(),
+                        gr.update(),
+                        gr.update(),
+                        gr.update(),
+                        gr.update(),
+                        gr.update(),
+                    )
+
                 stato_gen["percorso_immagine_selezionata"] = percorso_cliccato
                 stato_gen["gallery_no_sync"] = True
                 
@@ -336,10 +398,18 @@ def gestisci_trigger_galleria_html(cmd, stato_gen):
                     stato_gen["percorso_immagine_destinazione"] = None
                     sessione.salva_sessione({"percorso_immagine_destinazione": None})
 
+                edit_correnti = [
+                    p for p in (stato_gen.get("edit_selected_images") or s_reale.get("edit_selected_images") or [])
+                    if p and norm_path_sicuro(p) != norm_path_sicuro(percorso_elimina)
+                ]
+                stato_gen["edit_selected_images"] = edit_correnti
+                sessione.salva_sessione({"edit_selected_images": edit_correnti})
+
                 html_sincronizzato = compila_galleria_html(
                     immagini_visibili,
                     percorso_selezionato=percorso_sel_corrente,
-                    percorso_destinazione=percorso_dest_corrente
+                    percorso_destinazione=percorso_dest_corrente,
+                    edit_selected_images=edit_correnti
                 )
 
                 if is_storyboard:
@@ -476,7 +546,7 @@ def gestisci_trigger_galleria_batch_html(cmd, stato_gen):
 
                 log.registra(f"Selected Batch HTML image idx {idx}: '{percorso_cliccato}'")
                 prompt_update = gr.update(value=prompt_trovato) if prompt_trovato else gr.update()
-                return stato_gen, gr.update(value=compila_galleria_html(immagini_generate, percorso_selezionato=percorso_cliccato)), gr.update(), prompt_update, gr.update()
+                return stato_gen, gr.update(value=compila_galleria_html(immagini_generate, percorso_selezionato=percorso_cliccato, edit_mode=False)), gr.update(), prompt_update, gr.update()
         except Exception as e:
             log.registra(f"Error during batch trigger selection: {e}", "WARNING")
 
@@ -507,7 +577,7 @@ def gestisci_trigger_galleria_batch_html(cmd, stato_gen):
                 sessione.salva_sessione({"immagini_generate_batch": immagini_generate})
 
                 immagini_visibili = immagini_generate[-MAX_GALLERY_HTML_DISPLAY:] if len(immagini_generate) > MAX_GALLERY_HTML_DISPLAY else immagini_generate
-                html_galleria = compila_galleria_html(immagini_visibili)
+                html_galleria = compila_galleria_html(immagini_visibili, edit_mode=False)
                 label_aggiornata = gr.update(label=f"{label_base} ({len(immagini_generate)})")
                 
                 return stato_gen, gr.update(value=html_galleria), gr.update(), gr.update(), label_aggiornata
@@ -542,7 +612,7 @@ def ricarica_vista_galleria_batch(stato_gen):
     sessione.salva_sessione({"immagini_generate_batch": immagini_esistenti})
     
     immagini_visibili = immagini_esistenti[-MAX_GALLERY_HTML_DISPLAY:] if len(immagini_esistenti) > MAX_GALLERY_HTML_DISPLAY else immagini_esistenti
-    nuovo_html = compila_galleria_html(immagini_visibili)
+    nuovo_html = compila_galleria_html(immagini_visibili, edit_mode=False)
     lang = s_attiva.get("lingua_selezionata", "IT")
     dl = lingua.LINGUE.get(lang, lingua.LINGUE.get("IT", {}))
     label_base = dl.get("stato_galleria", "Gallery Status")

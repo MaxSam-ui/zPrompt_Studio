@@ -1,8 +1,10 @@
 {
   "schema_version": 1,
-  "adapter": "minimax_dual_clock",
-  "description": "Default Singularity workflow. Preserves the existing native keyframe behavior; reference mode is an explicit alternative.",
-  "image_mode": "native_keyframes",
+  "adapter": "minimax_solsage_2stage",
+  "description": "MiniMax H3 Sulphur3 TurboFusion Ref2VA 2-stage (FP16 Video VAE + SigmaShift 12/3 + SolAttn + SageAttention + 3D Latent Upscaler + VHS_VideoCombine HQ CRF 14, 10 steps 7+3) from Auto_Scene.",
+  "image_mode": "references",
+  "lock_keyframes": true,
+  "prompt_format": "auto",
   "capabilities": {
     "text_to_video": true,
     "first_last_frames": true,
@@ -13,45 +15,64 @@
   "lora_source_output": 0,
   "nodes": {
     "prompt": {
-      "id": "263",
-      "class_type": "Text"
+      "id": "138",
+      "class_type": "PrimitiveStringMultiline"
     },
     "conditioning": {
-      "id": "265",
+      "id": "136",
       "class_type": "MiniMaxH3ReferenceToVideo"
     },
     "sampler": {
-      "id": "332",
-      "class_type": "MiniMaxH3DualClockSamplerT8"
+      "id": "124",
+      "class_type": "BasicScheduler"
+    },
+    "steps": {
+      "id": "143",
+      "class_type": "PrimitiveInt"
+    },
+    "split_sigmas": {
+      "id": "184",
+      "class_type": "SplitSigmas"
     },
     "seed": {
-      "id": "256",
+      "id": "129",
       "class_type": "RandomNoise"
     },
     "duration": {
-      "id": "259",
+      "id": "132",
       "class_type": "PrimitiveFloat"
     },
     "output": {
-      "id": "264",
+      "id": "92",
       "class_type": "VHS_VideoCombine"
     },
     "guider": {
-      "id": "223",
+      "id": "126",
       "class_type": "BasicGuider"
     },
+    "guider_stage2": {
+      "id": "188",
+      "class_type": "BasicGuider"
+    },
+    "upscaler": {
+      "id": "186",
+      "class_type": "MinimaxH3LatentUpscaler3D"
+    },
+    "concat_stage2": {
+      "id": "187",
+      "class_type": "LTXVConcatAVLatent"
+    },
     "lora_source": {
-      "id": "337",
-      "class_type": "LoraLoaderModelOnly"
+      "id": "127",
+      "class_type": "UNETLoader"
     },
     "lora_target": {
-      "id": "58",
-      "class_type": "MiniMaxH3MemoryEfficientSageAttentionPatch"
+      "id": "181",
+      "class_type": "PathchSageAttentionKJ"
     },
     "first_image": {
-      "id": "51",
+      "id": "137",
       "class_type": "LoadImage"
     }
-  },
-  "prompt_format": "auto"
+  }
 }

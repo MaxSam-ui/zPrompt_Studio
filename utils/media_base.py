@@ -12,7 +12,7 @@ def depura_nome_file_infinito(nome):
     nome = os.path.splitext(nome)[0]
     nome = re.sub(r'__+', '_', nome)
     # Depura modelli, tag operativi e frame generati da video
-    nome = re.sub(r'(?i)(_zimage|_flux2|_flux2k|_krea2_edit|_krea2|_refined|_resized|_panel_\d+|_trimmed|_clip|_grid|_inizio|_fine|_storyboard|_c\d+|_frame_esteso|frame_esteso|_frame|frame)+', '', nome)
+    nome = re.sub(r'(?i)(_zimage|_flux2|_flux2k|_krea2_edit|_h3_edit|_minimax_edit|_krea2|_refined|_resized|_panel_\d+|_trimmed|_clip|_grid|_inizio|_fine|_storyboard|_c\d+|_frame_esteso|frame_esteso|_frame|frame)+', '', nome)
     # Depura indici progressivi e timestamp (es. _0001 o _20260814_120000)
     nome = re.sub(r'_\d{4,8}(?:_\d{4,6})?', '', nome)
     

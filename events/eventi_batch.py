@@ -15,9 +15,7 @@ from events.rendering_gallery_sync import (
 from ui.tab_batch import _ottieni_prompt_preset_adattivo_batch
 
 def avvia_blocco_generazione_batch():
-    comfyui_manager.vlm_interrotto = False
-    comfyui_manager.generazione_attiva = True
-    comfyui_manager.batch_attivo = True
+    comfyui_manager.start_batch()
     
     s_reale = sessione.carica_ultima_sessione()
     lang = s_reale.get("lingua_selezionata", "IT")
@@ -71,8 +69,6 @@ def gestisci_cambio_modalita_batch(scelta):
         )
 
 def gestisci_interruzione_batch_sicura():
-    comfyui_manager.batch_attivo = False
-    comfyui_manager.generazione_attiva = False
     return comfyui_manager.interrompi_comfyui()
 
 
@@ -85,8 +81,7 @@ def gestisci_generazione_batch_con_monitor(*args):
     try:
         yield from genera_batch_con_monitor(*args)
     finally:
-        comfyui_manager.batch_attivo = False
-        comfyui_manager.generazione_attiva = False
+        comfyui_manager.end_batch()
 
 
 def stato_finale_batch(status):

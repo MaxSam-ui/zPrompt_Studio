@@ -8,7 +8,7 @@ import tempfile
 from core.config import (
     SESSION_FILE, 
     ottieni_lora_zimage_dirs, 
-    ottieni_lora_flux2_dir, 
+    ottieni_lora_ideogram_dir, 
     ottieni_lora_krea2_dir,
     ottieni_lora_ltx_dir,
     ottieni_lora_minimax_dir,
@@ -17,9 +17,12 @@ from core.config import (
 from core import log
 
 DEFAULTS = {
-    "lora1_name_qwen21_edit": "-", "lora1_str_qwen21_edit": 1.0,
-    "lora2_name_qwen21_edit": "-", "lora2_str_qwen21_edit": 1.0,
-    "lora3_name_qwen21_edit": "-", "lora3_str_qwen21_edit": 1.0,
+    "lora1_name_minimax_edit": "-", "lora1_str_minimax_edit": 1.0,
+    "lora2_name_minimax_edit": "-", "lora2_str_minimax_edit": 1.0,
+    "lora3_name_minimax_edit": "-", "lora3_str_minimax_edit": 1.0,
+    "lora1_name_ideogram46_edit": "-", "lora1_str_ideogram46_edit": 1.0,
+    "lora2_name_ideogram46_edit": "-", "lora2_str_ideogram46_edit": 1.0,
+    "lora3_name_ideogram46_edit": "-", "lora3_str_ideogram46_edit": 1.0,
     "lingua_selezionata": "EN",
     "modello_vlm": "huihui_ai/qwen3-vl-abliterated:4b", 
     "suggerimento_vision_selezionato": "-", 
@@ -46,9 +49,9 @@ DEFAULTS = {
     "lora_video1_name_minimax": "-", "lora_video1_str_minimax": 1.0,
     "lora_video2_name_minimax": "-", "lora_video2_str_minimax": 1.0,
     "lora_video3_name_minimax": "-", "lora_video3_str_minimax": 1.0,
-    "video_steps_minimax": 8,
+    "video_steps_minimax": 10,
     "video_denoise_minimax": 1.0,
-    "video_scheduler_minimax": "beta",
+    "video_scheduler_minimax": "simple",
     "lista_scene_salvate": "",
     "video_fps": "24", "video_durata_totale": 4.0,
     "video_rapporto": "16:9",
@@ -104,57 +107,60 @@ DEFAULTS = {
     "attiva_refine_storyboard": True,
     "refine_denoise": 0.35,
 
-    # EDIT PRESET & SETTINGS PARAMETERS (KREA-2 EDIT)
+    # EDIT PRESET & SETTINGS PARAMETERS (MINIMAX H3 IMAGE EDIT)
     "krea2_edit_instruction": "",
     "krea2_edit_grounding_px": 768,
     "krea2_edit_lora_strength": 0.75,
-    "krea2_edit_height": "1280",
-    "steps_krea2_edit": 8,
-    "sampler_krea2_edit": "euler",
-    "scheduler_krea2_edit": "simple",
+    "krea2_edit_height": "4 MP",
+    "steps_minimax_edit": 6,
+    "sampler_minimax_edit": "euler",
+    "scheduler_minimax_edit": "simple",
+    "steps_ideogram46_edit": 12,
+    "sampler_ideogram46_edit": "euler",
+    "scheduler_ideogram46_edit": "ideogram4",
     
-    # RENDERING ISOLATED PERSISTENCE PARAMETERS (Flux vs Z-Image vs Krea-2)
+    # RENDERING ISOLATED PERSISTENCE PARAMETERS (Z-Image vs Ideogram 4.6 vs Krea-2)
     "modello_immagine_attivo": "Z-Image Turbo",
     "lora1_name_zimage": "-", "lora1_str_zimage": 1.0,
     "lora2_name_zimage": "-", "lora2_str_zimage": 1.0,
     "lora3_name_zimage": "-", "lora3_str_zimage": 1.0,
-    "lora1_name_flux2": "-", "lora1_str_flux2": 1.0,
-    "lora2_name_flux2": "-", "lora2_str_flux2": 1.0,
-    "lora3_name_flux2": "-", "lora3_str_flux2": 1.0,
+    "lora1_name_ideogram46": "-", "lora1_str_ideogram46": 1.0,
+    "lora2_name_ideogram46": "-", "lora2_str_ideogram46": 1.0,
+    "lora3_name_ideogram46": "-", "lora3_str_ideogram46": 1.0,
     "lora1_name_krea2": "-", "lora1_str_krea2": 1.0,
     "lora2_name_krea2": "-", "lora2_str_krea2": 1.0,
     "lora3_name_krea2": "-", "lora3_str_krea2": 1.0,
-    "steps_zimage": 8, "steps_flux2": 4, "steps_krea2": 8,
-    "sampler_zimage": "dpmpp_2m_sde", "sampler_flux2": "euler", "sampler_krea2": "euler",
-    "scheduler_flux2": "beta", "scheduler_krea2": "normal",
+    "steps_zimage": 8, "steps_ideogram46": 12, "steps_krea2": 8,
+    "sampler_zimage": "dpmpp_2m_sde", "sampler_ideogram46": "euler", "sampler_krea2": "euler",
+    "scheduler_ideogram46": "ideogram4", "scheduler_krea2": "normal",
     "attiva_rebalance_krea2": False,
 
     # DUAL MODEL BATCH ISOLATED MEMORY PARAMETERS
     "modello_immagine_attivo_batch": "Z-Image Turbo",
     "lora_batch_visibili_count": 1,
-    "steps_flux2_batch": 4, "steps_zimage_batch": 8, "steps_krea2_batch": 8,
-    "sampler_flux2_batch": "euler", "sampler_zimage_batch": "dpmpp_2m_sde", "sampler_krea2_batch": "euler",
+    "steps_ideogram46_batch": 12, "steps_zimage_batch": 8, "steps_krea2_batch": 8,
+    "sampler_ideogram46_batch": "euler", "sampler_zimage_batch": "dpmpp_2m_sde", "sampler_krea2_batch": "euler",
     "scheduler_batch": "sgm_uniform",
-    "scheduler_flux2_batch": "beta",     
+    "scheduler_ideogram46_batch": "ideogram4",
     "scheduler_zimage_batch": "sgm_uniform",
-    "scheduler_krea2_batch": "normal", 
+    "scheduler_krea2_batch": "normal",
     "hires_steps_batch": 13,
     "hires_denoise_batch": 0.32,
     "lora1_name_zimage_batch": "-",
     "lora2_name_zimage_batch": "-",
     "lora3_name_zimage_batch": "-",
-    "lora1_name_flux2_batch": "-",
-    "lora2_name_flux2_batch": "-",
-    "lora3_name_flux2_batch": "-",
+    "lora1_name_ideogram46_batch": "-",
+    "lora2_name_ideogram46_batch": "-",
+    "lora3_name_ideogram46_batch": "-",
     "lora1_name_krea2_batch": "-",
     "lora2_name_krea2_batch": "-",
     "lora3_name_krea2_batch": "-",
     "lora1_str_zimage_batch": 1.0,
     "lora2_str_zimage_batch": 1.0,
     "lora3_str_zimage_batch": 1.0,
-    "lora1_str_flux2_batch": 1.0,
-    "lora2_str_flux2_batch": 1.0,
-    "lora3_str_flux2_batch": 1.0,
+    "lora1_str_ideogram46_batch": 1.0,
+    "lora2_str_ideogram46_batch": 1.0,
+    "lora3_str_ideogram46_batch": 1.0,
     "lora1_str_krea2_batch": 1.0,
     "lora2_str_krea2_batch": 1.0,
     "lora3_str_krea2_batch": 1.0,
@@ -168,6 +174,7 @@ DEFAULTS = {
     "seed_attuali_cumulati": [],
     "percorso_immagine_selezionata": None,
     "percorso_immagine_destinazione": None,
+    "edit_selected_images": [],
     "immagini_generate_batch": []
 }
 
@@ -185,10 +192,10 @@ def _normalizza_valori_lora(stato):
         except Exception:
             return []
             
-    def _file_validi_flux2():
+    def _file_validi_ideogram():
         try:
-            dir_flux = ottieni_lora_flux2_dir()
-            return elenca_lora(dir_flux)
+            dir_ideo = ottieni_lora_ideogram_dir()
+            return elenca_lora(dir_ideo)
         except Exception:
             return []
 
@@ -214,7 +221,7 @@ def _normalizza_valori_lora(stato):
             return []
     
     validi_zimage = _file_validi_zimage()
-    validi_flux2  = _file_validi_flux2()
+    validi_ideogram = _file_validi_ideogram()
     validi_krea2  = _file_validi_krea2()
     validi_ltx    = _file_validi_ltx()
     validi_minimax = _file_validi_minimax()
@@ -222,13 +229,15 @@ def _normalizza_valori_lora(stato):
     chiavi_lora_img = [
         "lora1_name", "lora2_name", "lora3_name",
         "lora1_name_zimage", "lora2_name_zimage", "lora3_name_zimage",
-        "lora1_name_flux2", "lora2_name_flux2", "lora3_name_flux2",
-        "lora1_name_krea2", "lora2_name_krea2", "lora3_name_krea2"
+        "lora1_name_ideogram46", "lora2_name_ideogram46", "lora3_name_ideogram46",
+        "lora1_name_ideogram46_edit", "lora2_name_ideogram46_edit", "lora3_name_ideogram46_edit",
+        "lora1_name_krea2", "lora2_name_krea2", "lora3_name_krea2",
+        "lora1_name_minimax_edit", "lora2_name_minimax_edit", "lora3_name_minimax_edit"
     ]
     chiavi_lora_batch = [
         "lora_batch1_name", "lora_batch2_name", "lora_batch3_name",
         "lora1_name_zimage_batch", "lora2_name_zimage_batch", "lora3_name_zimage_batch",
-        "lora1_name_flux2_batch", "lora2_name_flux2_batch", "lora3_name_flux2_batch",
+        "lora1_name_ideogram46_batch", "lora2_name_ideogram46_batch", "lora3_name_ideogram46_batch",
         "lora1_name_krea2_batch", "lora2_name_krea2_batch", "lora3_name_krea2_batch"
     ]
     chiavi_lora_video = [
@@ -240,7 +249,7 @@ def _normalizza_valori_lora(stato):
     
     lora_dirs_disponibili = False
     try:
-        tutte_le_dir = ottieni_lora_zimage_dirs() + [ottieni_lora_flux2_dir(), ottieni_lora_krea2_dir(), ottieni_lora_ltx_dir(), ottieni_lora_minimax_dir()]
+        tutte_le_dir = ottieni_lora_zimage_dirs() + [ottieni_lora_ideogram_dir(), ottieni_lora_krea2_dir(), ottieni_lora_ltx_dir(), ottieni_lora_minimax_dir()]
         lora_dirs_disponibili = any(os.path.exists(d) for d in tutte_le_dir if d)
     except Exception:
         pass
@@ -249,7 +258,7 @@ def _normalizza_valori_lora(stato):
         valore = stato.get(chiave)
         if valore is not None and valore not in ["-", "Nessuno", "None", "nessuno", "none"]:
             valore_norm = str(valore).replace("\\", "/")
-            if valore_norm in validi_zimage or valore_norm in validi_flux2 or valore_norm in validi_krea2 or valore_norm in validi_ltx or valore_norm in validi_minimax:
+            if valore_norm in validi_zimage or valore_norm in validi_ideogram or valore_norm in validi_krea2 or valore_norm in validi_ltx or valore_norm in validi_minimax:
                 stato[chiave] = valore_norm
                 continue
             else:
@@ -262,6 +271,12 @@ def _normalizza_valori_lora(stato):
 
 
 def _sanitizza_scelte_sessione(stato):
+    if stato.get("modello_immagine_attivo") == "Flux.2 Klein":
+        stato["modello_immagine_attivo"] = "Z-Image Turbo"
+    if stato.get("modello_immagine_attivo_batch") == "Flux.2 Klein":
+        stato["modello_immagine_attivo_batch"] = "Z-Image Turbo"
+    if stato.get("ultimo_modello_generazione") == "Flux.2 Klein":
+        stato["ultimo_modello_generazione"] = "Z-Image Turbo"
     try:
         from core import config
         controlli = {
