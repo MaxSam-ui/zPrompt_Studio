@@ -28,3 +28,6 @@ workflows/custom/
 
 # Private runtime configuration and sessions
 data/
+
+# Automated tests stay on the development PC
+/tests/
