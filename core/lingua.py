@@ -207,7 +207,7 @@ def traduce_tab_rendering():
         gr.update(value=d.get("btn_add_lora", "Add LoRA")),
         gr.update(value=d.get("btn_rem_lora", "Remove LoRA")),
         gr.update(label=d["presets_sequence_label"]),
-        gr.update(label=d.get("num_sequence_shots_label", "Number of Sequence Shots (2-5)")),
+        gr.update(label=d["sequence_count_label"]),
         gr.update(label=d.get("raffina_fotogrammi_label", "Refine frames (Refine Img2Img)")),
         gr.update(label=d.get("refine_denoise_label", "Refine Strength (Denoise)")),
         gr.update(value=d.get("btn_compila_storyboard_ai", "📖 Compile Storyboard AI"))

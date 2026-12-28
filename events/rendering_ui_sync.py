@@ -161,7 +161,7 @@ def gestisci_cambio_modalita(mode, current_model):
             gr.update(label=dl.get("btn_carica_da_immagine", "Carica da Immagine")),
             gr.update(visible=True), gr.update(visible=False), gr.update(visible=True), gr.update(visible=False),
             gr.update(choices=choices_story, value=story_preset), gr.update(value=story_pannelli), gr.update(value=story_refine), gr.update(value=story_denoise),
-            gr.update(visible=True), gr.update(value=seq_preset), gr.update(value=seq_scatti),
+            gr.update(elem_classes=[]), gr.update(value=seq_preset), gr.update(value=seq_scatti),
             gr.update(visible=True, open=True)
         )
     elif is_edit_mode:
@@ -179,8 +179,8 @@ def gestisci_cambio_modalita(mode, current_model):
             gr.update(label=dl.get("source_edit_label", "Sorgente Edit")),
             gr.update(visible=False), gr.update(visible=True), gr.update(visible=True), gr.update(visible=False),
             gr.update(choices=choices_story, value=story_preset), gr.update(value=story_pannelli), gr.update(value=story_refine), gr.update(value=story_denoise),
-            gr.update(visible=False), gr.update(value=seq_preset), gr.update(value=seq_scatti),
-            gr.update(visible=False, open=False)
+            gr.update(elem_classes=["studio-hidden"]), gr.update(value=seq_preset), gr.update(value=seq_scatti),
+            gr.update(visible="hidden", open=False)
         )
     elif is_storyboard_mode:
         ui_updates = (
@@ -195,8 +195,8 @@ def gestisci_cambio_modalita(mode, current_model):
             gr.update(label=dl.get("btn_carica_da_immagine", "Carica da Immagine")),
             gr.update(visible=True), gr.update(visible=False), gr.update(visible=True), gr.update(visible=False),
             gr.update(choices=choices_story, value=story_preset), gr.update(value=story_pannelli), gr.update(value=story_refine), gr.update(value=story_denoise),
-            gr.update(visible=False), gr.update(value=seq_preset), gr.update(value=seq_scatti),
-            gr.update(visible=False, open=False)
+            gr.update(elem_classes=["studio-hidden"]), gr.update(value=seq_preset), gr.update(value=seq_scatti),
+            gr.update(visible="hidden", open=False)
         )
     else:
         ui_updates = (
@@ -211,8 +211,8 @@ def gestisci_cambio_modalita(mode, current_model):
             gr.update(label=dl.get("btn_carica_da_immagine", "Carica da Immagine")),
             gr.update(visible=True), gr.update(visible=False), gr.update(visible=True), gr.update(visible=False),
             gr.update(choices=choices_story, value=story_preset), gr.update(value=story_pannelli), gr.update(value=story_refine), gr.update(value=story_denoise),
-            gr.update(visible=False), gr.update(value=seq_preset), gr.update(value=seq_scatti),
-            gr.update(visible=False, open=False)
+            gr.update(elem_classes=["studio-hidden"]), gr.update(value=seq_preset), gr.update(value=seq_scatti),
+            gr.update(visible="hidden", open=False)
         )
 
     return (

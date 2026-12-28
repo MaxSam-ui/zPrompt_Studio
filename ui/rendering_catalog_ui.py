@@ -62,7 +62,7 @@ def crea_sezione_catalogo(
     with gr.Accordion(
         d.get("box_catalogo_sequenza_label", "🎭 Catalogo Cast & Scenografia"), 
         open=is_seq_init or is_story_init, 
-        visible=is_seq_init or is_story_init
+        visible=True if (is_seq_init or is_story_init) else "hidden"
     ) as box_catalogo_sequenza:
         
         # MENU A TENDINA PER SELEZIONARE LA MODALITÀ (PARTE SEMPRE DALLA PRINCIPALE)

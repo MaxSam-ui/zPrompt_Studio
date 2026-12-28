@@ -37,6 +37,22 @@
         "comfy_error_path": "Cartella configurata",
         "comfy_offline": "<span style='color:#ef4444;'>🔴 ComfyUI offline</span>"
     },
+    "nomi_pulsanti": {
+        "btn_clear_gallery": "Svuota",
+        "btn_refresh_gallery": "Aggiorna",
+        "tip_free_memory": "Libera la memoria",
+        "tip_hard_reset": "Ferma tutto e scarica i modelli dalla memoria",
+        "tip_help": "Guida",
+        "tip_seed": "Blocca o sblocca il seed",
+        "tip_clear_gallery": "Svuota la galleria (i file restano sul disco)",
+        "tip_refresh_gallery": "Aggiorna la galleria",
+        "tip_skip": "Salta l’elemento corrente",
+        "tip_stop": "Ferma l’operazione in corso",
+        "tip_close": "Chiudi",
+        "tip_previous": "Immagine precedente",
+        "tip_next": "Immagine successiva",
+        "confirm_hard_reset": "Fermare tutto?\n\nLe generazioni in corso e in coda vengono annullate e i modelli vengono scaricati dalla memoria."
+    },
     "componenti_comuni": {
         "impostazioni_box_titolo": "⚙️ Impostazioni Avanzate",
         "dimensioni_copie": "📐 Dimensioni e Copie",

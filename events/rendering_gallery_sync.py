@@ -54,9 +54,9 @@ def aggiorna_stato_visuale_seme(mode):
     dl = lingua.LINGUE.get(lang, lingua.LINGUE.get("IT", {}))
     title_base = dl.get("impostazioni_ksampler", "KSampler Settings")
     if mode == "fixed":
-        return gr.update(value="🔒"), gr.update(label=f"🎛️ {title_base} (fixed-seed)"), gr.update()
+        return gr.update(value="🔒 Seed"), gr.update(label=f"🎛️ {title_base} (fixed-seed)"), gr.update()
     sessione.salva_sessione({"img_seed": ""})
-    return gr.update(value="🔓"), gr.update(label=f"🎛️ {title_base} (random)"), gr.update(value="")
+    return gr.update(value="🔓 Seed"), gr.update(label=f"🎛️ {title_base} (random)"), gr.update(value="")
 
 
 def clicca_toggle_seme(seed_rilevato, mode_attuale, seed_target):

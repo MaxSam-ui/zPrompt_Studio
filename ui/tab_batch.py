@@ -180,8 +180,8 @@ def crea_tab_batch(
                             hidden_gallery_trigger_batch = gr.Textbox(visible=True, elem_classes=["nascondi-textbox"], elem_id="hidden-gallery-trigger-batch")
 
                         with gr.Row():
-                            btn_refresh_gallery_batch = gr.Button("🔄", variant="secondary", size="sm", scale=1, min_width=40)
-                            btn_clear_gallery_batch = gr.Button("🧹", variant="secondary", size="sm", scale=1, min_width=40)
+                            btn_refresh_gallery_batch = gr.Button(d["btn_refresh_gallery"], variant="secondary", size="sm", scale=1, min_width=40, elem_id="batch-refresh-gallery", elem_classes=["studio-short-label"])
+                            btn_clear_gallery_batch = gr.Button(d["btn_clear_gallery"], variant="secondary", size="sm", scale=1, min_width=40, elem_id="batch-clear-gallery", elem_classes=["studio-short-label"])
 
 
                     status_batch, btn_skip_batch, btn_interrupt_batch = style.crea_barra_stato_unificata(d.get("in_attesa", "Waiting..."), "tasto-stop-batch", "tasto-skip-batch")

@@ -569,3 +569,10 @@ body { background: #101216; }
 .gradio-container .studio-heading-block .studio-section-title p {
     margin: 0 !important;
 }
+/* Short names keep these buttons at their icon size, on one line. */
+#main-tabs-container button.studio-short-label {
+    padding-inline: 4px !important;
+    white-space: nowrap !important;
+    min-width: 0 !important;
+}
+.gradio-container .studio-hidden { display: none !important; }

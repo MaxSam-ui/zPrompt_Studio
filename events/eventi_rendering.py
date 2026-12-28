@@ -73,7 +73,7 @@ def collega_rendering(t1, t2, t3, t5, num_lora_img, stato_generazione):
             queue=False, show_progress="hidden"
         )
     t2["generation_mode"].change(
-        fn=lambda mode: gr.update(visible="sequenza" in str(mode).lower() or "sequence" in str(mode).lower()),
+        fn=lambda mode: gr.update(visible=True if "sequenza" in str(mode).lower() or "sequence" in str(mode).lower() else "hidden"),
         inputs=[t2["generation_mode"]], outputs=[t2["selettore_sequenza_scatti"]], queue=False, show_progress="hidden"
     )
 

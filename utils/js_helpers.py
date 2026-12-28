@@ -59,6 +59,71 @@ JS_AGGIORNA_TABS_LAVORO = """
 }
 """
 
+def genera_script_nomi_pulsanti():
+    """Name the icon-only buttons on hover, and ask before the full reset."""
+    targets = {
+        "#studio-free-memory": "tip_free_memory",
+        "#studio-hard-reset": "tip_hard_reset",
+        "#studio-help-button": "tip_help",
+        "#rendering-toggle-seed": "tip_seed",
+        "#rendering-clear-gallery, #batch-clear-gallery": "tip_clear_gallery",
+        "#batch-refresh-gallery": "tip_refresh_gallery",
+        ".tasto-skip-unificato": "tip_skip",
+        ".tasto-stop-unificato": "tip_stop",
+        "#gallery-lightbox-close": "tip_close",
+        "#gallery-lightbox-prev": "tip_previous",
+        "#gallery-lightbox-next": "tip_next",
+    }
+    keys = [*targets.values(), "confirm_hard_reset"]
+    texts = {code: {key: lingua.ottieni_dizionario_lingua(code).get(key, "") for key in keys}
+             for code in lingua.LINGUE}
+    first_tab = {code: d.get("tab_analisi", "") for code, d in lingua.LINGUE.items()}
+    script = """
+        if (!window._studioButtonNames) {
+            window._studioButtonNames = true;
+            const targets = __TARGETS__;
+            const texts = __TEXTS__;
+            const firstTab = __FIRST_TAB__;
+            // The visible tab title tells which language the page is showing.
+            const currentTexts = () => {
+                const tab = document.querySelector('#main-tabs-container button[role="tab"]');
+                const title = tab ? tab.textContent.trim() : '';
+                const code = Object.keys(firstTab).find(key => firstTab[key] === title);
+                return texts[code] || texts['IT'] || {};
+            };
+            let pending = false;
+            const nameButtons = () => {
+                pending = false;
+                const names = currentTexts();
+                for (const [selector, key] of Object.entries(targets)) {
+                    document.querySelectorAll(selector).forEach(button => {
+                        const name = names[key];
+                        if (name && button.title !== name) button.title = name;
+                        if (name && button.getAttribute('aria-label') !== name) button.setAttribute('aria-label', name);
+                    });
+                }
+            };
+            new MutationObserver(() => {
+                if (pending) return;
+                pending = true;
+                requestAnimationFrame(nameButtons);
+            }).observe(document.body, {childList: true, subtree: true, characterData: true});
+            nameButtons();
+            // Capture phase: a refused reset never reaches Gradio.
+            window.addEventListener('click', event => {
+                const button = event.target.closest && event.target.closest('#studio-hard-reset');
+                if (button && !window.confirm(currentTexts().confirm_hard_reset)) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            }, true);
+        }
+"""
+    for marker, data in (("__TARGETS__", targets), ("__TEXTS__", texts), ("__FIRST_TAB__", first_tab)):
+        script = script.replace(marker, json.dumps(data, ensure_ascii=False))
+    return script
+
+
 def genera_script_inizializzazione():
     """Genera lo script JS di inizializzazione completa della UI e dei listener della galleria/lightbox."""
     return """
@@ -102,6 +167,7 @@ def genera_script_inizializzazione():
             window._restoreLabelObserver = new MutationObserver(labelRestoreButtons);
             window._restoreLabelObserver.observe(document.body, {childList: true, subtree: true, characterData: true});
         }
+        __BUTTON_NAMES_PLACEHOLDER__
         const setupTimeline = __SETUP_TIMELINE_PLACEHOLDER__;
         setupTimeline();
 
@@ -266,4 +332,4 @@ def genera_script_inizializzazione():
             });
         }
     }
-    """.replace("__SETUP_TIMELINE_PLACEHOLDER__", timeline.js_setup_timeline_drag)
+    """.replace("__BUTTON_NAMES_PLACEHOLDER__", genera_script_nomi_pulsanti()).replace("__SETUP_TIMELINE_PLACEHOLDER__", timeline.js_setup_timeline_drag)

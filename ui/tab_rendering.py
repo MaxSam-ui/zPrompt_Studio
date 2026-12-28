@@ -97,7 +97,9 @@ def crea_tab_rendering(
                 s_seq_list = config.elenca_suggerimenti(config.SUGGESTION_SEQUENCE_DIR)
                 choices_sequence = ["-"] + (list(s_seq_list) if s_seq_list else [])
 
-                with gr.Row(visible=("sequenza" in mode_iniziale.lower() or "storyboard" in mode_iniziale.lower())) as row_sequenza_scatti:
+                # Keep these controls in the page and hide them with CSS: Gradio 6 can lose
+                # updates sent to parts it has not created yet, and Row ignores visible="hidden".
+                with gr.Row(elem_classes=[] if ("sequenza" in mode_iniziale.lower() or "storyboard" in mode_iniziale.lower()) else ["studio-hidden"]) as row_sequenza_scatti:
                     dropdown_sugg_sequenza = gr.Dropdown(
                         choices=choices_sequence, value=s.get("suggerimento_sequenza_selezionato", "-"), 
                         label=d["presets_sequence_label"], allow_custom_value=False, scale=3
@@ -105,7 +107,7 @@ def crea_tab_rendering(
                     selettore_sequenza_scatti = gr.Slider(
                         minimum=2, maximum=5, step=1,
                         value=int(s.get("sequenza_num_scatti", 5)),
-                        label=d["sequence_count_label"], scale=2, visible="sequenza" in mode_iniziale.lower()
+                        label=d["sequence_count_label"], scale=2, visible=True if "sequenza" in mode_iniziale.lower() else "hidden"
                     )
 
                 prompt_render_header = gr.Markdown(
@@ -178,8 +180,8 @@ def crea_tab_rendering(
                         with gr.Row():
                             btn_save_prompt = gr.Button(d["btn_salva_prompt"], variant="secondary", scale=2, visible=(s.get("generation_mode") != "Modifica Immagine (Edit)"))
                             btn_load_from_image = gr.UploadButton(label=d.get("source_edit_label", "Sorgente Edit") if is_edit_mode else d.get("btn_carica_da_immagine", "Carica da Immagine"), file_types=["image"], type="filepath", variant="secondary", size="sm", scale=2)
-                            btn_toggle_seed = gr.Button("🔒" if is_fixed_startup else "🔓", variant="secondary", size="sm", scale=1, min_width=40)
-                            btn_clear_gallery = gr.Button("🧹", variant="secondary", size="sm", scale=1, min_width=40)
+                            btn_toggle_seed = gr.Button("🔒 Seed" if is_fixed_startup else "🔓 Seed", variant="secondary", size="sm", scale=1, min_width=40, elem_id="rendering-toggle-seed", elem_classes=["studio-short-label"])
+                            btn_clear_gallery = gr.Button(d["btn_clear_gallery"], variant="secondary", size="sm", scale=1, min_width=40, elem_id="rendering-clear-gallery", elem_classes=["studio-short-label"])
 
                     output_comfy_vid_status, btn_skip_img, btn_interrupt_vid = style.crea_barra_stato_unificata(d["in_attesa"], "tasto-stop-img", "tasto-skip-img")
 

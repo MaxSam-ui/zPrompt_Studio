@@ -37,6 +37,22 @@
         "comfy_error_path": "Configured folder",
         "comfy_offline": "<span style='color:#ef4444;'>🔴 ComfyUI offline</span>"
     },
+    "nomi_pulsanti": {
+        "btn_clear_gallery": "Clear",
+        "btn_refresh_gallery": "Refresh",
+        "tip_free_memory": "Free memory",
+        "tip_hard_reset": "Stop everything and unload the models from memory",
+        "tip_help": "Help",
+        "tip_seed": "Lock or unlock the seed",
+        "tip_clear_gallery": "Clear the gallery (files stay on disk)",
+        "tip_refresh_gallery": "Refresh the gallery",
+        "tip_skip": "Skip the current item",
+        "tip_stop": "Stop the current operation",
+        "tip_close": "Close",
+        "tip_previous": "Previous image",
+        "tip_next": "Next image",
+        "confirm_hard_reset": "Stop everything?\n\nRunning and queued generations will be cancelled and the models will be unloaded from memory."
+    },
     "componenti_comuni": {
         "impostazioni_box_titolo": "⚙️ Advanced Settings",
         "dimensioni_copie": "📐 Size and Copies",
